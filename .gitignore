@@ -9,3 +9,5 @@ venv/
 .vscode/
 data/
 recordings/
+
+models/*.task

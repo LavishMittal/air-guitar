@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#160f19">
+    <title>Air Guitar — Find your love song</title>
+    <meta name="description"
+        content="Play a virtual acoustic guitar with hand gestures, real guitar recordings, and guided song practice. Your camera stays on your device.">
+    <link rel="stylesheet" href="/style.css">
+</head>
+
+<body>
+    <header class="topbar"><a class="brand" href="/" aria-label="Air Guitar home"><span
+                class="brand-mark">a<span>g</span></span> AIR GUITAR <small>STUDIO</small></a><span
+            class="header-note">A little movement. A little love.</span><button id="help" class="quiet">How to play
+            <span>?</span></button></header>
+    <main>
+        <section class="intro">
+            <div>
+                <div class="eyebrow">YOUR HANDS. YOUR INSTRUMENT.</div>
+                <h1>Every chord, a feeling<span>.</span></h1>
+                <p>Your hands. A warm guitar. A song worth staying for.</p>
+            </div>
+            <div class="session"><span class="status-dot"></span><span id="session-status">Ready when you are</span>
+            </div>
+        </section>
+        <div class="workspace">
+            <section class="stage-panel" aria-label="Performance space">
+                <div class="panel-bar"><span><span class="small-square"></span> LIVE ROOM</span><span id="fps">CAMERA
+                        OFF</span></div>
+                <div class="stage" id="stage">
+                    <video id="video" playsinline muted></video><canvas id="overlay"></canvas>
+                    <section id="live-trainer" class="live-trainer" aria-label="Live song training" hidden>
+                        <div class="trainer-heading">
+                            <div><span class="trainer-eyebrow">LIVE TRAINING</span>
+                                <h2 id="training-title"></h2><span id="training-position"></span>
+                            </div><button id="training-exit" class="trainer-exit"
+                                aria-label="Exit live training">×</button>
+                        </div>
+                        <div class="trainer-chords">
+                            <div class="trainer-current"><span id="training-current-icon"></span>
+                                <div><span class="trainer-eyebrow">PLAY NOW</span><strong
+                                        id="training-current"></strong></div>
+                            </div>
+                            <div class="trainer-up-next"><span class="trainer-eyebrow">UP NEXT</span>
+                                <div><span id="training-next-icon"></span><strong id="training-next"></strong></div>
+                            </div>
+                        </div>
+                        <p id="training-shape" class="training-shape"></p>
+                        <p id="training-rhythm" class="training-rhythm"></p>
+                        <div class="trainer-beat-row">
+                            <div id="training-beats" class="training-beats" aria-label="Beats completed"></div><span
+                                id="training-count"></span>
+                        </div>
+
+                    </section>
+                    <div class="empty-stage" id="empty-stage">
+                        <div class="orbit"><span class="orbit-core">♫</span><i></i><i></i><i></i></div>
+                        <h2>Make room for your song.</h2>
+                        <p>Turn on your camera to play with your hands.<br>Or pick a chord below and press Space.</p>
+                        <button id="start-camera" class="primary">Enable camera</button><small>Camera images are
+                            processed on your device.</small>
+                    </div>
+                    <div class="camera-left-guide"><span class="camera-guide-title">LEFT · RHYTHM</span><span
+                            id="camera-left-icon"></span><strong>Hold to play</strong><small>Index up · thumb
+                            out<br>Other fingers folded</small><span id="camera-lesson" class="sr-only">LEFT INDEX +
+                            THUMB · HOLD TO PLAY</span></div>
+                    <div id="camera-guide" class="camera-guide" hidden><span class="camera-guide-title">RIGHT ·
+                            CHORDS</span>
+                        <div class="camera-thumb-key"><span>Thumb in</span><span>Thumb out</span></div>
+                        <div id="camera-chords" class="camera-chords"></div><strong id="camera-target">C · 1 up · thumb
+                            in</strong><span id="pose-readout">Show your right palm to select a chord</span>
+                    </div>
+                    <div class="stage-badge" id="stage-badge">GESTURE STUDIO</div>
+                    <div class="stage-bottom"><span id="tracking-status">No camera needed for keyboard
+                            mode</span><button id="stop-camera" class="quiet" hidden>Stop camera</button></div>
+                    <div class="live-identity"><span class="eyebrow">LIVE CHORD</span><strong
+                            id="stage-chord">C</strong><span id="play-state">HOLD LEFT L-SHAPE</span></div>
+                    <div class="wave-dock"><span>OUTPUT SIGNAL</span><canvas id="music-wave"
+                            aria-label="Live music waveform"></canvas><span class="wave-caption">EVERY CHORD HAS A
+                            DIFFERENT COLOR</span></div>
+                    <div class="strum-flash" id="strum-flash">STRUM</div>
+                </div>
+                <div id="training-controls" class="training-controls" hidden>
+                    <div class="trainer-feedback"><span id="training-status" role="status"
+                            aria-live="polite"></span><span id="training-detected"></span></div>
+                    <div class="trainer-actions"><label class="sr-only" for="training-mode">Live training
+                            mode</label><select id="training-mode">
+                            <option value="coach">Learn with my hands</option>
+                            <option value="follow">Easy: change chords for me</option>
+                        </select><button id="training-camera" class="primary">Enable training camera</button><button
+                            id="training-restart" class="quiet">Restart</button><a id="training-source" target="_blank"
+                            rel="noopener noreferrer">Song lesson</a></div>
+                </div>
+                <div class="performance-strip">
+                    <div><span class="eyebrow">NOW PLAYING</span><span id="chord-name">C <small>major</small></span>
+                    </div>
+                    <div class="string-visual" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+                    <div class="strum-stat"><strong id="strum-count">0</strong><span>PLAYS</span></div>
+                </div>
+                <div class="message" id="message" role="status" aria-live="polite">Try it now: select a chord and press
+                    Space to strum.</div>
+            </section>
+            <aside class="controls-panel">
+                <div class="section-heading">
+                    <h2>Your sound</h2><span class="pill" id="sound-source">GUITAR</span>
+                </div>
+                <label class="field-label" for="tone">Instrument</label><select id="tone">
+                    <option value="warm">Studio acoustic · steel strings</option>
+                    <option value="bright">Bright steel · picked</option>
+                    <option value="soft">Nylon · fingerstyle</option>
+                </select>
+                <p id="sample-status" class="sample-status" role="status">Recorded guitar notes load when you first
+                    play.</p><button id="retry-sound" class="quiet" hidden>Retry guitar recordings</button><label
+                    class="field-label" for="rhythm">Playing style</label><select id="rhythm">
+                    <option value="ballad">Acoustic ballad</option>
+                    <option value="down">Steady downstrokes</option>
+                    <option value="alternating">Down / up</option>
+                    <option value="fingerpick">Fingerpicked arpeggio</option>
+                    <option value="sway">12/8 sway</option>
+                </select>
+                <p id="rhythm-pattern" class="rhythm-pattern">D — D U D U D U</p>
+                <p class="field-hint">D = down, U = up, — = rest. Hold your play pose to hear the pattern.</p>
+                <div class="slider-label"><label for="touch">Pick strength</label><output
+                        id="touch-value">Natural</output></div><input id="touch" type="range" min="25" max="100"
+                    value="75">
+                <div class="slider-label"><label for="volume">Volume</label><output id="volume-value">65%</output></div>
+                <input id="volume" type="range" min="0" max="100" value="65">
+                <div class="slider-label"><label for="reverb">Room ambience</label><output
+                        id="reverb-value">25%</output></div><input id="reverb" type="range" min="0" max="70" value="25">
+                <div class="divider"></div>
+                <div class="section-heading">
+                    <h2>Play your way</h2>
+                </div>
+                <label class="field-label" for="chord-mode">Chord selection</label><select id="chord-mode">
+                    <option value="manual">Buttons & keyboard</option>
+                    <option value="gesture">Right-hand gestures</option>
+                </select>
+                <div class="gesture-guide"><span>RIGHT HAND · CHOOSE A CHORD</span>
+                    <p>Raise right fingers from index to little finger. Thumb folded: C, G, Am, F. Thumb out: D, Em, A,
+                        Dm.</p>
+                    <div id="current-gesture" class="current-gesture"></div>
+                </div>
+                <div class="play-trigger"><span id="left-play-icon"></span>
+                    <div><strong>LEFT HAND · HOLD TO PLAY</strong>
+                        <p>Index up + thumb out. Fold the other fingers. Lower your hand to pause.</p>
+                    </div>
+                </div>
+                <div class="slider-label"><label for="tempo">Auto-strum tempo</label><output id="tempo-value">80
+                        BPM</output></div><input id="tempo" type="range" min="40" max="140" value="80">
+                <p class="field-hint">Hold the play pose for a steady rhythm. No finger movement needed.</p>
+                <label class="toggle-row"><input type="checkbox" id="swap"> Swap left / right hand labels</label>
+                <button class="strum-button" id="strum">Strum chord <kbd>SPACE</kbd></button><button
+                    class="quiet mute-button" id="mute">Mute strings <kbd>M</kbd></button>
+            </aside>
+        </div>
+        <section class="chord-section">
+            <div class="section-heading">
+                <div>
+                    <h2>The chord rack</h2>
+                    <p>Right hand chooses the chord. Left index + thumb holds the rhythm.</p>
+                </div><span class="keyboard-hint">Keys <kbd>1</kbd>–<kbd>8</kbd> select · <kbd>Space</kbd> strums</span>
+            </div>
+            <div id="chord-rack" class="chord-rack"></div>
+        </section>
+        <section class="strings-section" aria-label="Guitar string picking">
+            <div class="section-heading">
+                <div>
+                    <h2>Six strings. Your touch.</h2>
+                    <p>Pick a string to hear the current chord one note at a time. Muted strings stay silent.</p>
+                </div><span class="pill">STANDARD TUNING</span>
+            </div>
+            <div id="guitar-strings" class="guitar-strings"></div>
+        </section>
+        <section class="songs-section" aria-label="Beginner song guides">
+            <div class="section-heading">
+                <div><span class="eyebrow">YOUR FIRST SONGS</span>
+                    <h2>Pick a song. Follow the chords.</h2>
+                    <p>Choose a song and learn inside your camera view. Your next chord is always in sight.</p>
+                </div><span class="pill">6 BEGINNER GUIDES</span>
+            </div>
+            <div id="song-list" class="song-list"></div>
+            <p class="song-footnote">Choose a song to open live training on the camera screen. Follow the hand icon,
+                watch the next chord, and fill the beat markers. These are simplified accompaniments in
+                beginner-friendly keys.</p>
+        </section>
+        <footer><span>AIR GUITAR STUDIO</span><span>Made for quiet evenings and songs from the heart.</span><a
+                class="sound-license" href="/samples/steel/LICENSE.txt" target="_blank" rel="noopener noreferrer">Sound
+                license</a><button id="reset" class="quiet">Reset settings</button></footer>
+    </main>
+    <dialog id="help-dialog"><button id="close-help" class="dialog-close"
+            aria-label="Close instructions">×</button><span class="eyebrow">QUICK START</span>
+        <h2>Your first few chords.</h2>
+        <ol>
+            <li><b>Try the sound.</b> Select a chord and press Space, or click Strum chord.</li>
+            <li><b>Enable your camera.</b> Allow camera access and wait for the tracker to load. Internet is needed to
+                load the tracking library.</li>
+            <li><b>Hold to play with your left hand.</b> Raise only your left index finger and extend the thumb into an
+                L shape. Keep it still to play a steady rhythm. Lower it to pause.</li>
+            <li><b>Choose chords with your right hand.</b> Match the small right-hand icons. With your thumb folded,
+                raise 1–4 fingers for C, G, Am, F. Extend the thumb for D, Em, A, Dm. Hold a shape briefly until it
+                settles.</li>
+            <li><b>Labels wrong?</b> Toggle Swap left / right hand labels. Use M to mute and Stop camera when finished.
+            </li>
+        </ol>
+        <p>Use good light, keep both hands in view, and keep your computer volume comfortable.</p>
+    </dialog>
+    <script type="module" src="/app.mjs"></script>
+</body>
+
+</html>

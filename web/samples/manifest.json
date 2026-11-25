@@ -1,0 +1,161 @@
+{
+  "license": "CC0-1.0",
+  "banks": {
+    "steel": {
+      "40": {
+        "url": "/samples/steel/40.mp3",
+        "sha256": "7c68a9ecd426bc3f7df7e7eba38be4210a02e6935aacf433c580b823eefd8cff"
+      },
+      "41": {
+        "url": "/samples/steel/41.mp3",
+        "sha256": "24a979bd72268e4caa71cf06afb9678ab3e5a8f12fb7e67ebb9b05a4a68481d9"
+      },
+      "43": {
+        "url": "/samples/steel/43.mp3",
+        "sha256": "c01994f1f21052bac7ce1ab5cd5afe725eaaa96c7ce2f8d21218fd0257134171"
+      },
+      "45": {
+        "url": "/samples/steel/45.mp3",
+        "sha256": "8d7c8fb30b12d86c13c59b18e6a53af84a40ca2050f79205cb52ad32e62047af"
+      },
+      "47": {
+        "url": "/samples/steel/47.mp3",
+        "sha256": "8356f5f2d52d4629d592b1b0ef78cef28082be379309ddf6c5fa693915cf9fa1"
+      },
+      "48": {
+        "url": "/samples/steel/48.mp3",
+        "sha256": "c0e0cad2d2e07ab0c8e773a90983e48e22afde044816e856799efa970a68c3fb"
+      },
+      "50": {
+        "url": "/samples/steel/50.mp3",
+        "sha256": "d18c2b6ceb6330d0c228584c2ea49bea8d2c40a3ad4c9e3896e60b0d404bf2ee"
+      },
+      "52": {
+        "url": "/samples/steel/52.mp3",
+        "sha256": "33654d436de77fc2d4a0bdbadc835e59197ce57ab189ed832bc7994491c15b8f"
+      },
+      "53": {
+        "url": "/samples/steel/53.mp3",
+        "sha256": "b2046d260acd899fafb06e32927ee6b5709b8a2dcb8cb141205c658941c9519e"
+      },
+      "55": {
+        "url": "/samples/steel/55.mp3",
+        "sha256": "66e72f43b53708cff631e308ed71974cb426fb9f66a4ec72fb46cf790cbc7a38"
+      },
+      "57": {
+        "url": "/samples/steel/57.mp3",
+        "sha256": "644b05330d1d255dcaeb046434c99c66831701c44c5d68abf060a324e3322ecf"
+      },
+      "59": {
+        "url": "/samples/steel/59.mp3",
+        "sha256": "b5318111fff109a08bd8814d95f7ebfca245ef0f20fbd8faa630cdb8f6427d1c"
+      },
+      "60": {
+        "url": "/samples/steel/60.mp3",
+        "sha256": "5c71f54393d49a7a2158d5beb6469e0f23577206fa73d95d9dc1f05e7134929c"
+      },
+      "61": {
+        "url": "/samples/steel/61.mp3",
+        "sha256": "c61b7e9724843cf9f089569219cdb22d4d651cdad53a8f6f5b110d32c44b4d7a"
+      },
+      "62": {
+        "url": "/samples/steel/62.mp3",
+        "sha256": "40945cc0aa2fe91161697809eff4a2dc4b7d51fa8e773491713ddc02c35aed57"
+      },
+      "64": {
+        "url": "/samples/steel/64.mp3",
+        "sha256": "e538f44476b118a1ce4d252e7e3639fc429cf4ad349859cdfff601ba39682cad"
+      },
+      "65": {
+        "url": "/samples/steel/65.mp3",
+        "sha256": "87118afb076577b44dc41e15bed27c32cc2c85a86aa0a64e59558ec391f9d8c4"
+      },
+      "66": {
+        "url": "/samples/steel/66.mp3",
+        "sha256": "e801de1b26b8ee5f7bcfa7fa563c3bb2248030cd05c9c8868cfe92d2fc490f35"
+      },
+      "67": {
+        "url": "/samples/steel/67.mp3",
+        "sha256": "d2208d679a13bda0d9d31cfe5a5f0067792fcd20ca6106a48922565d5c02a2ad"
+      }
+    },
+    "nylon": {
+      "40": {
+        "url": "/samples/nylon/40.mp3",
+        "sha256": "60b6edc15637e0088ea33a61fc1cbf56ee39875fb3c8b31bacd796d6b57ca18a"
+      },
+      "41": {
+        "url": "/samples/nylon/41.mp3",
+        "sha256": "5e1179e72eaa3a622604cd1dc6a81be7279b28892ee93896848d2ba30d8eae92"
+      },
+      "43": {
+        "url": "/samples/nylon/43.mp3",
+        "sha256": "b412694198ffe4aae2cf44511a9ae3872c8547135c7cbfccce3d3a73396a2f34"
+      },
+      "45": {
+        "url": "/samples/nylon/45.mp3",
+        "sha256": "b37f386b5814b1746f23e7373ebe2e0056c004efea1cb3b191fe96339f26a4d5"
+      },
+      "47": {
+        "url": "/samples/nylon/47.mp3",
+        "sha256": "013b62815a03c0d44ad9cdfb34983faf38d2387e52391b96d61f274d9fbf4663"
+      },
+      "48": {
+        "url": "/samples/nylon/48.mp3",
+        "sha256": "ca6c742a4fba391ce8fb758cb4f38ca912b22a85d74e13ca12e9af8d43b935df"
+      },
+      "50": {
+        "url": "/samples/nylon/50.mp3",
+        "sha256": "da79f270a35712271a59d3374ef224226bfdf6c2e99d87c30710621450bf1b2e"
+      },
+      "52": {
+        "url": "/samples/nylon/52.mp3",
+        "sha256": "6f273a255aaf5f80db2e99dac6f1a60f8a0690ae8a66131e5aec38b67c0cbf05"
+      },
+      "53": {
+        "url": "/samples/nylon/53.mp3",
+        "sha256": "35d459b4c68918792f9de6bfc11a40ea6f7d69fe645ddea86a14d9b6ce144822"
+      },
+      "55": {
+        "url": "/samples/nylon/55.mp3",
+        "sha256": "2a7bc7f299dbff43f4e2592085713be01b03e98165b6364effe6638f7946f114"
+      },
+      "57": {
+        "url": "/samples/nylon/57.mp3",
+        "sha256": "97bd2511ba727f6e33dc7c8b2b24d45fd42099477c20b326c944e39b3124726c"
+      },
+      "59": {
+        "url": "/samples/nylon/59.mp3",
+        "sha256": "024e644a635e78fbf1a591d2ec6bb52602a07fb1dba61bb98ae0f2203a568cbb"
+      },
+      "60": {
+        "url": "/samples/nylon/60.mp3",
+        "sha256": "513f1976beb483fcda6018953561b2b75c458783386a7bd9ab32a378c921705d"
+      },
+      "61": {
+        "url": "/samples/nylon/61.mp3",
+        "sha256": "04a408a8d0efa4df7f6b8ef99f1b5a2e2672e0e53324b21f1ebdae8469819057"
+      },
+      "62": {
+        "url": "/samples/nylon/62.mp3",
+        "sha256": "2945b8067f6b36de107291b547c828bb43be2a6ba09c5e973c71854856f0fa96"
+      },
+      "64": {
+        "url": "/samples/nylon/64.mp3",
+        "sha256": "2dc4329bda0c8cfc678c32ad36f76219f6ffd3224eea525bc87b882600a4ab1f"
+      },
+      "65": {
+        "url": "/samples/nylon/65.mp3",
+        "sha256": "ccb7309e042fae3096f485d2820c30b9de731c53915259a7025750ef7e1a6a7c"
+      },
+      "66": {
+        "url": "/samples/nylon/66.mp3",
+        "sha256": "cc398d88fa27e45faad62cbb00281ddaf89c7a29a6fff6821100f85969411081"
+      },
+      "67": {
+        "url": "/samples/nylon/67.mp3",
+        "sha256": "3524b6aa1f78eafae2d0daf2b42634a1968ef6b77f7f38eb01f254ed5aec8b26"
+      }
+    }
+  }
+}

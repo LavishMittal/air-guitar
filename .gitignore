@@ -11,3 +11,7 @@ data/
 recordings/
 
 models/*.task
+
+dist/
+*-preview.jpg
+air_guitar_settings.json

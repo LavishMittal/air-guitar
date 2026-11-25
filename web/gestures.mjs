@@ -1,0 +1,116 @@
+export class SweepDetector {
+  constructor(){this.reset();}
+  reset(){this.anchor=null;this.side=0;this.previous=null;this.lastHit=-Infinity;this.candidate=0;this.since=0;}
+  update(x,time,margin=.03){
+    if(x==null){this.reset();return false;}
+    if(this.previous==null||time-this.previous>250||time<=this.previous){this.reset();this.anchor=x;this.previous=time;return false;}
+    this.previous=time;
+    const distance=x-this.anchor;
+    const side=distance>margin?1:distance<-margin?-1:0;
+    if(side!==this.candidate){this.candidate=side;this.since=time;}
+    if(side&&side!==this.side&&time-this.since>=35&&time-this.lastHit>=170){
+      this.side=side;this.lastHit=time;return true;
+    }
+    // Recenter gradually when a hand has stayed far from its original position.
+    if(time-this.lastHit>1200&&Math.abs(distance)>margin*4){this.anchor=x;this.side=0;}
+    return false;
+  }
+}
+function distance(hand,a,b,aspect=1){
+  return Math.hypot((hand[a].x-hand[b].x)*aspect,hand[a].y-hand[b].y);
+}
+function jointAngle(hand,a,b,c,aspect=1){
+  const ux=(hand[a].x-hand[b].x)*aspect,uy=hand[a].y-hand[b].y;
+  const vx=(hand[c].x-hand[b].x)*aspect,vy=hand[c].y-hand[b].y;
+  const length=Math.hypot(ux,uy)*Math.hypot(vx,vy);
+  return length<1e-9?null:Math.acos(Math.max(-1,Math.min(1,(ux*vx+uy*vy)/length)))*180/Math.PI;
+}
+export function fingers(hand,aspect=1){
+  const wrist=hand[0];let count=0;
+  for(const tip of [8,12,16,20]){
+    const dist=p=>Math.hypot((p.x-wrist.x)*aspect,p.y-wrist.y);
+    const angle=jointAngle(hand,tip-3,tip-2,tip,aspect);
+    // A short straight little finger should count even when its tip is only
+    // slightly farther from the wrist than its middle joint.
+    if(dist(hand[tip])>dist(hand[tip-2])*1.04 &&
+       (angle===null||angle>145))count++;
+  }
+  return count;
+}
+export class StableChord {
+  constructor(){this.reset();}
+  reset(){this.candidate=null;this.since=0;}
+  update(chord,time){
+    if(chord!==this.candidate){this.candidate=chord;this.since=time;}
+    return chord&&time-this.since>=180?chord:null;
+  }
+}
+
+export function handPose(hand,aspect=1) {
+  const count=fingers(hand,aspect);
+  const dist=(a,b)=>distance(hand,a,b,aspect);
+  const palm=Math.max(dist(5,17),1e-6);
+  const angle=jointAngle(hand,2,3,4,aspect);
+  const thumbOut=dist(4,17)>dist(2,17)*1.05 && dist(4,5)>palm*.28 &&
+    ((angle!==null&&angle>135)||dist(4,5)>dist(3,5)*1.15);
+  const chord=count>=1&&count<=4?
+    (thumbOut?['D','Em','A','Dm']:['C','G','Am','F'])[count-1]:null;
+  return {count,thumbOut,chord};
+}
+export function gestureChord(hand,aspect=1) {
+  return handPose(hand,aspect).chord;
+}
+
+export function isPlayPose(hand,aspect=1){
+  if(!hand)return false;
+  const pose=handPose(hand,aspect);
+  if(pose.count!==1||!pose.thumbOut)return false;
+  // Require the index specifically, rather than any one raised finger.
+  const indexDistance=distance(hand,8,0,aspect);
+  const middleDistance=distance(hand,6,0,aspect);
+  const angle=jointAngle(hand,5,6,8,aspect);
+  return indexDistance>middleDistance*1.04&&(angle===null||angle>145);
+}
+
+export class HoldPlayer {
+  constructor(){this.reset();}
+  reset(){this.since=null;this.lastBeat=null;this.lastChord=null;this.previous=null;}
+  update(enabled,chord,time,bpm=80,immediateChange=true){
+    if(!enabled||!chord){this.reset();return false;}
+    if(this.previous!==null&&(time-this.previous>250||time<=this.previous))this.reset();
+    this.previous=time;
+    if(this.since===null)this.since=time;
+    if(time-this.since<160)return false;
+    const interval=60000/Math.min(140,Math.max(40,bpm));
+    if(this.lastBeat===null||(immediateChange&&chord!==this.lastChord)||time-this.lastBeat>=interval){
+      const onBeat=this.lastBeat!==null&&time-this.lastBeat>=interval;
+      this.lastBeat=onBeat&&time-this.lastBeat<interval*2?this.lastBeat+interval:time;
+      this.lastChord=chord;return true;
+    }
+    this.lastChord=chord;
+    return false;
+  }
+}
+
+export class ChordLatch {
+  constructor(){this.stable=new StableChord();this.reset();}
+  reset(){this.stable.reset();this.confirmed=null;this.lastGood=-Infinity;}
+  update(candidate,time,visible=true){
+    const next=this.stable.update(candidate,time);
+    if(next){this.confirmed=next;this.lastGood=time;}
+    // Changing fingers is not a mute command. A lost hand has a shorter grace.
+    return time-this.lastGood<=(visible?700:200)?this.confirmed:null;
+  }
+}
+
+export class PoseGate {
+  constructor(){this.reset();}
+  reset(){this.open=false;this.candidate=false;this.since=0;this.previous=null;}
+  update(pose,time){
+    if(this.previous!==null&&(time-this.previous>250||time<=this.previous))this.reset();
+    this.previous=time;
+    if(pose!==this.candidate){this.candidate=pose;this.since=time;}
+    if(time-this.since>=120)this.open=pose;
+    return this.open;
+  }
+}

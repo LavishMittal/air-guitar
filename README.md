@@ -1,87 +1,229 @@
 # Air Guitar Studio
 
-A browser-based gesture guitar with a local Python camera prototype.
+Play a virtual acoustic guitar with your hands, right in your browser. Choose
+chords with your right hand, hold the rhythm with your left, and learn through
+guided song practice. Buttons and keyboard controls also work without a camera.
 
-## Start the web app
+**Status:** v1.0 beta — main features implemented; online deployment pending.
 
-From this folder in the VS Code terminal:
+![Air Guitar Studio with its rose-and-plum theme](docs/images/studio.jpg)
+
+## Features
+
+- Real-time tracking of both hands, with eight chord gestures.
+- 38 recorded steel-string and nylon guitar notes, with real six-string voicings.
+- Downstrokes, upstrokes, individual string picking, and five rhythm styles.
+- Per-string decay and damping for smoother chord transitions.
+- Six song exercises with current/next hand gestures and beat progress.
+- Compact camera guides, grey landmark dots, and an audio-output waveform.
+- Adjustable tempo, picking strength, volume, and room ambience.
+- Responsive rose-and-plum interface and browser-saved preferences.
+
+## Technology
+
+| Technology | Role |
+| --- | --- |
+| HTML and CSS | Page structure, responsive layouts, and theme |
+| JavaScript modules | App state, gesture rules, audio scheduling, and training |
+| MediaPipe Hand Landmarker | Pretrained hand landmark detection |
+| Web Audio API | Recorded-note playback, effects, and waveform analysis |
+| Python | Local server, release builder, downloader, and desktop prototype |
+
+The pretrained model supplies hand landmarks. The app interprets them using
+geometry, chord mappings, and timing rules; no custom AI model was trained.
+
+## Run locally
+
+You need Python 3 and a modern browser. The browser app uses a Python
+standard-library server; it does not need the desktop prototype's dependencies.
+
+### 1. Get the project
 
 ```powershell
-.\.venv\Scripts\python.exe serve.py
+git clone https://github.com/LavishMittal/air-guitar.git
+cd air-guitar
 ```
 
-Open **http://127.0.0.1:8000** in Chrome or Edge. Keep the terminal open.
-Stop the server with Ctrl+C. If port 8000 is busy, run `serve.py --port 8001`
-and open the matching address. The server binds only to this computer and serves
-only the app assets and hand model, not the repository or Python environment.
+If you already have this repository, open a terminal in its folder instead.
 
-## Play
+### 2. Download the hand model
 
-- Select any of the eight chord cards or use keys 1-8.
-- Press Space or click **Strum chord**. Shift+Space reverses the stroke.
-- Press M or click **Mute strings** to stop the notes.
-- Choose warm acoustic, bright steel, or soft nylon. These use locally bundled steel and nylon guitar note recordings.
-- Adjust volume, room ambience, picking strength, and rhythm. Settings persist in your browser.
-- Choose a song for guided current/next chord practice.
+The model is excluded from Git. Run these commands in PowerShell:
 
-## Camera controls
+```powershell
+New-Item -ItemType Directory -Path models -Force
+Invoke-WebRequest -Uri 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task' -OutFile 'models/hand_landmarker.task'
+```
 
-Close the Python camera window first. Click **Enable camera**, allow access,
-and wait for the tracker. The tracking library loads from a pinned CDN version,
-so internet is needed. The model is read from `models/hand_landmarker.task`.
-Camera frames are processed in the browser; this app does not record or upload them.
-The library's own behavior is governed by its upstream terms.
+Recordings are bundled in `web/samples/`. To restore missing recordings:
 
-### New hand controls
+```powershell
+python download_samples.py
+```
 
-- LEFT hand is the play gate: raise the index finger and extend the thumb into
-  an L shape. Fold the middle, ring, and little fingers. Hold still to play.
-- RIGHT hand selects chords. Raise fingers in order from index to little finger:
+### 3. Start the app
 
-| Right fingers up | Thumb folded | Thumb extended |
+```powershell
+python serve.py
+```
+
+Open **http://127.0.0.1:8000/**. Keep the terminal open; press **Ctrl+C** to stop.
+If the port is busy, run `python serve.py --port 8001` and open the matching address.
+The server binds to this computer and serves only app assets and the hand model.
+
+## How to play
+
+### Buttons and keyboard
+
+| Control | Action |
+| --- | --- |
+| Chord cards or keys **1–8** | Select C, G, Am, F, D, Em, A, or Dm |
+| **Space** / Strum chord | Play one downstroke |
+| **Shift+Space** | Play one upstroke |
+| **M** / Mute strings | Stop ringing notes |
+| String buttons | Pick an individual unmuted string |
+
+### Hand gestures
+
+Click **Enable camera**, allow access, and keep both palms visible in good light.
+Close any Python camera preview or other app already using the device.
+
+**Left hand — hold to play:** raise the index finger and extend the thumb into an
+L shape. Fold the other fingers. Hold still for the selected rhythm; lower your
+hand to pause. No sweeping movement is required.
+
+**Right hand — choose a chord:** raise fingers from index to little finger.
+
+| Right fingers raised | Thumb folded | Thumb extended |
 | --- | --- | --- |
 | 1 | C | D |
 | 2 | G | Em |
 | 3 | Am | A |
 | 4 | F | Dm |
 
-The app confirms the shape briefly and strums at the selected 40–140 BPM tempo.
-Lowering the left hand or losing a required hand stops the sound. M mutes until
-the left play pose is released and formed again. No sweeping movement is needed.
-When the camera is off, buttons and Space remain available for previewing sounds.
+Hold each shape briefly so it can settle. Use **Swap left / right hand labels**
+if handedness is reversed. During camera play, the left play pose also gates
+button-triggered sounds. After muting with M, release and form the play pose again
+to resume. **Stop camera** releases the device. Switching tabs stops tracking and
+mutes sound; enable the camera again when you return.
 
-The camera view includes small chord icons, a live right-hand finger/thumb
-readout, a compact current chord, a play indicator, and an audio-output waveform.
-Only grey dots are drawn on hand landmarks. Wave and stage accents change with
-the selected chord. No microphone is used for the waveform.
+## Guided song practice
 
-The Dm detector now accepts a shorter straight little finger and a modestly
-extended thumb; it uses joint angles and palm-relative distances rather than
-only strict wrist-distance ratios. Live recognition still depends on lighting,
-camera angle, and hand shape; use the readout to see the detected finger count.
+Choose Tay Hai (Rustom), Let It Be, Stand by Me, I'm Yours, Perfect, or
+Knockin' on Heaven's Door to open the live trainer.
 
-### Beginner song guides
+- **Learn with my hands:** waits for the correct right-hand chord.
+- **Easy: change chords for me:** selects each target chord automatically.
+- Hold the left play pose to play. The corner card shows current/next gestures
+  and beat progress; settings and detailed feedback stay below the camera.
+- With the camera off, select the requested chord and press Space to practise.
 
-Six simplified accompaniment exercises: Tay Hai (Rustom), Let It Be, Stand by Me, I'm Yours,
-Perfect, and Knockin' on Heaven's Door. Each includes chord order, number of
-strums, a slow practice tempo, right-hand icons, and a link to a full lesson.
-They are accompaniment excerpts, not exact full arrangements or original keys.
+These are simplified accompaniment exercises in beginner-friendly keys. They do
+not reproduce original vocals, melody tracks, or full song arrangements.
 
-Click a song card to open live training on the camera screen. The camera starts if needed. Learn with my hands waits for your correct RIGHT-hand chord; Easy: change chords for me selects the chord automatically. Hold the LEFT play pose to play. The overlay shows current/next icons and beat progress; detailed feedback and controls sit below the camera. Exit restores the prior free-play mode. With the camera off, chord buttons and Space also work for practice.
+## How it works
 
-Stop camera releases the device. Switching tabs also stops tracking and mutes
-notes. Enable the camera again when you return.
+```text
+Camera → hand landmarks → gesture rules → stable chord + left play gate
+                                                    ↓
+Buttons and keyboard → app state → rhythm timing → recorded guitar strings
+                                                    ↓
+                                        sound + visual feedback
+```
 
-## Python prototype
+Chord confirmation filters brief recognition changes. A confirmed chord is retained
+for up to 700 ms during visible finger changes, with a shorter 200 ms grace when
+the right hand disappears. The left play pose filters 120 ms glitches. Strokes
+are scheduled with the audio clock, while training counts main beats rather than
+every stroke. Each guitar string has its own ringing voice and damping.
 
-The existing `camera_check.py`, `hand_tracking.py`, and 12-chord two-hand gesture
-mapping remain available. Run the camera app with:
+## Project structure
+
+```text
+web/
+  index.html          Page structure
+  style.css           Theme and responsive layouts
+  app.mjs             Controls, camera loop, and app state
+  gestures.mjs        Finger geometry and gesture timing
+  music.mjs           Guitar notes, rhythms, and audio engine
+  songs.mjs           Song exercises and progress
+  hand-icons.mjs      Gesture illustrations
+  samples/            Recorded notes and source/license records
+models/               Downloaded hand model (ignored by Git)
+serve.py              Local web server
+build_release.py      Static release builder
+download_samples.py   Recording downloader and integrity checks
+test_web.mjs          Browser-logic and audio checks
+```
+
+## Checks
+
+With Node.js available:
 
 ```powershell
+node test_web.mjs
+```
+
+Checks cover chord gestures, Dm recognition, timing, tracking loss, song progress,
+sample integrity, guitar voicings, rhythm subdivisions, and audio scheduling.
+Live hand accuracy and speaker latency still require hands-on testing.
+
+## Deployment
+
+Build the static website after downloading the hand model:
+
+```powershell
+python build_release.py
+```
+
+The builder verifies the recordings and copies website assets, sound licenses,
+and the model into `dist/`. It excludes the Python environment, personal settings,
+prototype source files, and documentation images.
+
+Publish `dist/` at the **root of an HTTPS static website**. No Python runtime or
+database is required on the host. The app uses absolute asset paths; hosting under
+a repository subpath such as `/air-guitar/` requires path changes first.
+The generated `_headers` file provides basic headers on hosts that support it.
+
+Before announcing a live URL, check camera permission approval/denial, both sound
+banks, chord changes, song start/exit, tab switching, and camera stop in Chrome,
+Edge, and on a real phone. Phone-size desktop checks do not establish mobile
+camera compatibility.
+
+## Privacy and troubleshooting
+
+- Camera frames are processed in the browser; this app does not record or upload
+  them. The waveform uses guitar output audio, not the microphone.
+- The pinned tracking library and WASM load from a CDN, so hand tracking requires
+  internet access. The hand model is served with the app.
+- Hosted camera access requires HTTPS; localhost works for development.
+- If camera permission is denied or the device is busy, use the buttons.
+- **BACKUP SOUND** identifies synthesized fallback if recordings fail to load.
+  **RECORDED** appears after recordings are decoded successfully.
+- Recognition varies with lighting, camera angle, device speed, and hand position.
+
+## Sound files
+
+The bundled steel and nylon recordings are CC0. Source records and licenses are
+retained in [steel](web/samples/steel/LICENSE.txt) and
+[nylon](web/samples/nylon/LICENSE.txt). The downloader and release builder verify
+SHA-256 hashes. Sample licensing applies to the sound files.
+
+## Optional Python prototype
+
+The earlier desktop prototype is separate from the website. Create a virtual
+environment and install its dependencies:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe camera_check.py
 .\.venv\Scripts\python.exe hand_tracking.py
 ```
 
-Left fingers 1-4 select a row; right middle/ring/little fingers 1-3 select a column:
+Close the camera-check window with **Q** before starting hand tracking. The
+prototype has a different 12-chord mapping: left fingers 1–4 choose a row;
+right middle/ring/little fingers 1–3 choose a column.
 
 | Left fingers | Right 1 | Right 2 | Right 3 |
 | --- | --- | --- | --- |
@@ -90,111 +232,11 @@ Left fingers 1-4 select a row; right middle/ring/little fingers 1-3 select a col
 | 3 | Am | Em | Dm |
 | 4 | Cm | Gm | Fm |
 
-Python controls: A/D sensitivity, [/ ] cooldown, H swap hands, R reset, Q quit.
-Calibration saves to `air_guitar_settings.json`. Synthesized chord arrays are
-cached to avoid regenerating the same chord on every strum. The browser engine
-also caches strings and allows overlapping notes rather than stopping each chord.
+Controls: **A/D** sensitivity, **[ / ]** cooldown, **H** swap hands, **R** reset,
+**Q** quit. Calibration is saved to an ignored settings file.
 
-## Setup on another computer
-
-Python 3.13 is used in this checkout. Create a `.venv` and install:
-
-```powershell
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-New-Item -ItemType Directory -Path models -Force
-Invoke-WebRequest -Uri 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task' -OutFile 'models/hand_landmarker.task'
-```
-
-Use only `opencv-contrib-python`, not both OpenCV wheel packages: they share the
-same `cv2` namespace. On a clean environment the requirements install the correct one.
-The web UI and keyboard sound require only a browser and the Python standard-library
-server; Python tracking dependencies are for the desktop prototype.
-
-## Validation
+Run desktop tests after installing those dependencies:
 
 ```powershell
 .\.venv\Scripts\python.exe -m unittest -v test_air_guitar.py
-node test_web.mjs
 ```
-
-The Node checks cover gesture timing, tracking loss, sustained positions,
-chord stability, generated sample bounds, and F-major voicing. Live camera accuracy
-and audio-device latency depend on your machine and require a hands-on play test.
-
-## Smooth transitions and live training
-
-Free-play chord changes retain the last confirmed shape for up to 700 ms while
-fingers reposition. A missing right hand uses a shorter 200 ms grace. The left
-play pose filters brief 120 ms recognition glitches; lowering it still pauses.
-New chords start on the next beat. Replucked strings fade over 90 ms; changed frets damp over 160 ms. Repeated
-strums ring naturally. The beat clock preserves spacing rather than restarting
-on each chord change. Mute and camera stop remain explicit pause controls.
-
-Clicking a song opens the live camera trainer directly. Learn with my hands
-waits for the target chord and counts only correct strums; Easy: change chords
-for me handles chord selection. The trainer displays current/next right-hand
-icons, beat progress, detected shape feedback, and restart/exit controls.
-## Recorded six-string guitar engine
-
-The browser now plays 38 locally bundled guitar-note recordings: 19 steel-string
-and 19 nylon fingerstyle notes, all CC0. The original source records and licenses
-are retained under `web/samples/steel/` and `web/samples/nylon/`. Each file is
-SHA-256 checked against its source manifest. Download/restore them with:
-
-```powershell
-.\.venv\Scripts\python.exe download_samples.py
-```
-
-Playback does not need internet after these files are present. The sound badge
-says RECORDED only after browser decoding succeeds. If files cannot load it
-explicitly shows BACKUP SOUND rather than silently claiming sampled playback.
-The download source is the CC0 guitar subset of OpenGM24, recorded from steel
-and nylon instruments; no other soundfont banks are bundled.
-
-Chord voicings use standard E-A-D-G-B-E guitar tuning and actual fret positions.
-Upstrokes brush treble strings; downstrokes travel bass to treble. Each string
-has its own voice and damping. Pick strength changes gain and brightness, and
-recorded decays ring between strokes. Individual strings can be picked using
-the six string buttons; muted strings are disabled.
-
-Playing styles include steady downstrokes, down/up, acoustic ballad, fingerpicked
-arpeggio, and 12/8 sway. The camera play pose drives main beats; the audio engine
-schedules the strokes or plucks inside each beat using its own audio clock.
-Training progress counts musical beats, not every sub-beat strum. Space remains
-a single manual stroke; Shift+Space plays an upstroke.
-
-Tay Hai starts with the acoustic-ballad practice pattern at 80 BPM. The pattern
-is D, rest, D U, D U, D U across four main beats. This is a guided accompaniment
-exercise, not an exact recording transcription, a vocal track, or a melody player.
-
-## First release and static hosting
-
-The rose-velvet theme keeps the camera center clear. Free play has small left/right
-hand guides; song practice has a compact corner card. Training settings and longer
-feedback remain below the camera.
-
-Build a deployable folder (Python standard library only):
-
-```powershell
-python build_release.py
-```
-
-This verifies all 38 recordings and copies only website assets, sound licenses,
-and the hand model into `dist/`. It excludes the Python environment, settings,
-source prototypes, and screenshots. The model must be downloaded before building;
-it is deliberately ignored by Git. Build again after changing website files.
-
-Host the contents of `dist/` at the root of an HTTPS static website. The app uses
-absolute asset paths and is not configured for a repository subpath. No Python
-server or database is needed on the host. `_headers` supplies camera-only device
-permissions and basic response headers on static hosts that support that format.
-The tracking library and its WASM files load from a pinned jsDelivr version, so
-first-time hand tracking requires internet access. Keyboard and button playback
-remain available if camera permission is declined or tracking cannot load.
-
-Before announcing a public URL, test that URL in Chrome and Edge, a phone browser,
-and a fresh private window: allow/deny camera access, play both sound banks, switch
-chords, start/exit a song, lower the play hand to pause, and switch tabs. Camera
-accuracy and speaker latency need a real device check. Desktop browser checks do
-not establish phone camera compatibility. Song exercises remain simplified guitar
-accompaniments, without original vocals, melody tracks, or full transcriptions.

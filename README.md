@@ -170,6 +170,30 @@ Live hand accuracy and speaker latency still require hands-on testing.
 
 ## Deployment
 
+### Vercel
+
+The repository includes `vercel.json`, which selects the **Other** framework
+preset, skips package installation, builds with `node build_static.mjs`, and
+publishes only `dist/`. This is a static website; the Python prototype is not
+a Vercel Python service. No Python entrypoint is needed.
+
+The Node build verifies the guitar recordings and automatically downloads the
+ignored hand model from its pinned official URL if missing, checking its SHA-256
+before publishing. An existing local model is also verified. It needs Node.js
+18 or later, with no npm dependencies.
+
+```powershell
+node build_static.mjs
+node test_deploy.mjs
+```
+
+Import this repository into Vercel, keep the repository root as Root Directory,
+and choose **Other** if the dashboard previously detected Python. The committed
+configuration supplies the build and output settings. Push the configuration
+before redeploying; redeploying an older commit will not include the fix.
+
+### Other static hosts
+
 Build the static website after downloading the hand model:
 
 ```powershell

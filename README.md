@@ -4,20 +4,24 @@ Play a virtual acoustic guitar with your hands, right in your browser. Choose
 chords with your right hand, hold the rhythm with your left, and learn through
 guided song practice. Buttons and keyboard controls also work without a camera.
 
-**Status:** v1.0 beta — main features implemented; online deployment pending.
+**Status:** v2.0 beta — playback and control redesign; this update requires a new deployment.
 
-![Air Guitar Studio with its rose-and-plum theme](docs/images/studio.jpg)
+![Air Guitar Studio with its cold-blue studio theme](docs/images/studio.jpg)
 
 ## Features
 
 - Real-time tracking of both hands, with eight chord gestures.
-- 38 recorded steel-string and nylon guitar notes, with real six-string voicings.
-- Downstrokes, upstrokes, individual string picking, and five rhythm styles.
+- 90 recorded steel-string and nylon guitar notes, with real six-string voicings.
+- Downstrokes, upstrokes, individual string picking, and nine rhythm styles.
 - Per-string decay and damping for smoother chord transitions.
-- Six song exercises with current/next hand gestures and beat progress.
-- Compact camera guides, grey landmark dots, and an audio-output waveform.
+- Seven accompaniment studies with current/next hand gestures and beat progress.
+- A clear camera image with gesture guides below it, grey dots, and an output waveform.
+- Expanded camera view, 720p preview where supported, and adjustable gesture response.
 - Adjustable tempo, picking strength, volume, and room ambience.
-- Responsive rose-and-plum interface and browser-saved preferences.
+- Responsive cold-blue interface and browser-saved preferences.
+- Camera-independent Listen mode, a four-chord sound check, and a real output meter.
+- Background hand tracking, an independent audio clock, and explicit manual control.
+- A playable 0–12 fretboard, extra chord voicings, key shift, and palm muting.
 
 ## Technology
 
@@ -78,10 +82,12 @@ The server binds to this computer and serves only app assets and the hand model.
 | Control | Action |
 | --- | --- |
 | Chord cards or keys **1–8** | Select C, G, Am, F, D, Em, A, or Dm |
-| **Space** / Strum chord | Play one downstroke |
+| **Space** / Strum | Play one downstroke |
 | **Shift+Space** | Play one upstroke |
 | **M** / Mute strings | Stop ringing notes |
 | String buttons | Pick an individual unmuted string |
+| **Play rhythm** | Start/pause steady playback without hand-pose requirements |
+| Fretboard buttons | Play any note on six strings, frets 0–12 |
 
 ### Hand gestures
 
@@ -101,25 +107,70 @@ hand to pause. No sweeping movement is required.
 | 3 | Am | A |
 | 4 | F | Dm |
 
-Hold each shape briefly so it can settle. Use **Swap left / right hand labels**
-if handedness is reversed. During camera play, the left play pose also gates
-button-triggered sounds. After muting with M, release and form the play pose again
-to resume. **Stop camera** releases the device. Switching tabs stops tracking and
-mutes sound; enable the camera again when you return.
+Hold each shape briefly so it can settle. Use **Swap hand labels** if needed.
+Clicking a chord switches to manual control, so tracking cannot overwrite it.
+Manual strums and note buttons work with the camera on or off. The L shape controls
+automatic rhythm; it does not block explicit button presses. Lower and reform the
+pose after Stop to resume camera playback.
+
+Optional **Expressive** mode uses a left-hand downward/upward motion for strokes;
+motion speed controls strength. Hold mode preserves stationary L-shape playing.
+**Stop camera** releases the device without stopping an intentional camera-free
+demo. Switching tabs pauses all sound and tracking.
 
 ## Guided song practice
 
-Choose Tay Hai (Rustom), Let It Be, Stand by Me, I'm Yours, Perfect, or
-Knockin' on Heaven's Door to open the live trainer.
+Choose Tum Hi Ho, Tay Hai (Rustom), Let It Be, Stand by Me, I'm Yours, Perfect,
+or Knockin' on Heaven's Door.
 
-- **Learn with my hands:** waits for the correct right-hand chord.
-- **Easy: change chords for me:** selects each target chord automatically.
-- Hold the left play pose to play. The corner card shows current/next gestures
-  and beat progress; settings and detailed feedback stay below the camera.
-- With the camera off, select the requested chord and press Space to practise.
+1. **Listen to accompaniment:** plays the selected excerpt from beginning to end,
+   without a camera. Loop phrase is optional; playback otherwise stops naturally.
+2. **Practise this song:** opens the compact current/next gesture guide. Press
+   Play rhythm for keyboard practice, or enable the camera and use the left pose.
+3. **Easy:** handles chord changes automatically. **Coach:** waits for the correct
+   chord while retaining the beat grid. Buttons or right-hand gestures can select it.
 
-These are simplified accompaniment exercises in beginner-friendly keys. They do
-not reproduce original vocals, melody tracks, or full song arrangements.
+**Recording key** is the default. Easy gestures stay the same while the sound
+uses the reference key. **Easy shape key** removes the shift. Each lesson resets
+its key and tempo, so a previous song's settings cannot accidentally carry over.
+Choose 100%, 85% or 70% speed to practise without changing pitch.
+
+| Song | Gesture key → recording key | Reference pulse | Excerpt |
+| --- | --- | --- | --- |
+| Tum Hi Ho | Am → Fm | 87 BPM | Intro, verse and chorus, 23 bars |
+| Tay Hai | C → C | Approx. 63.5 BPM, half-time | Simplified refrain, 8 bars |
+| Let It Be | C → C | 72 BPM | Beginner verse and chorus, 12 bars |
+| Stand by Me | G → A | 120 BPM | Main progression, 8 bars |
+| I'm Yours | G → B | 76 BPM, half-time | Verse and chorus with A7 tag, 17 bars |
+| Perfect | G → A♭ | 63 dotted-quarter pulses/min | Verse in 12/8, 8 bars |
+| Knockin' on Heaven's Door | G → G | 69 BPM | Main phrase, 8 bars |
+
+Tum Hi Ho begins at bar 5 of the linked guitar chart, omitting the four-bar piano
+opening. Its verse ending holds F for six beats. In the chorus, Em lasts 1.5 beats
+and F lasts 2.5; the scheduler handles that eighth-note change. Destination-key
+guitar voicings keep Fm/B♭m/E♭/Cm/D♭ within standard guitar range. The current shape
+and sounding chord are labelled separately. The generic picked introduction is
+an accompaniment texture, not a transcription of the recognizable piano motif.
+
+These are guitar accompaniment excerpts, not complete recordings. They contain
+no original vocals or lead melody and do not automatically synchronize with an
+external recording. Tempos are practice references, not a live tempo map.
+The fretboard provides notes for your own melody playing. Em7/Cadd9/A7/Fmaj7 use
+their base chord's gesture. Each song links to its arrangement reference.
+
+The camera expands on startup and preserves the full received image without
+cropping. All instructions and beat indicators sit below the video. **Compact
+view** restores the sound desk beside it on wide screens. **Gesture response**
+offers Responsive (default), Balanced and Steady: Responsive confirms a chord
+after 65 ms of consistent observations instead of 180 ms and accepts a slightly
+bent finger. Actual latency also includes camera capture and model inference;
+brief release protection still prevents a single missed frame cutting the sound.
+
+Arrangement verification: [Tum Hi Ho chord timing](https://strumtheguitar.com/wp-content/uploads/2016/08/Aashiqui-2-Tum-Hi-Ho-Guitar-Chords.pdf),
+[Tum Hi Ho published key](https://www.musicnotes.com/sheetmusic/arijit-singh/tum-hi-ho/MN0126344_D3),
+[Stand by Me](https://tomasmichaud.com/stand-by-me-guitar/),
+[I'm Yours](https://www.musikalessons.com/blog/2016/11/im-yours-chords-tutorial/),
+[Perfect](https://www.fender.com/articles/songs/learn-perfect-ed-sheeran-guitar).
 
 ## How it works
 
@@ -134,7 +185,8 @@ Buttons and keyboard → app state → rhythm timing → recorded guitar strings
 Chord confirmation filters brief recognition changes. A confirmed chord is retained
 for up to 700 ms during visible finger changes, with a shorter 200 ms grace when
 the right hand disappears. The left play pose filters 120 ms glitches. Strokes
-are scheduled with the audio clock, while training counts main beats rather than
+are scheduled by an independent look-ahead audio-clock transport. A worker runs
+hand inference off the UI thread. Training counts main beats rather than
 every stroke. Each guitar string has its own ringing voice and damping.
 
 ## Project structure
@@ -148,6 +200,9 @@ web/
   music.mjs           Guitar notes, rhythms, and audio engine
   songs.mjs           Song exercises and progress
   hand-icons.mjs      Gesture illustrations
+  transport.mjs       Camera-independent beat clock and stroke detection
+  tracker.worker.mjs  Background hand inference
+  audio-quality.html Local-only offline audio rendering checks
   samples/            Recorded notes and source/license records
 models/               Downloaded hand model (ignored by Git)
 serve.py              Local web server
@@ -162,11 +217,17 @@ With Node.js available:
 
 ```powershell
 node test_web.mjs
+node test_transport.mjs
+node test_deploy.mjs
 ```
 
 Checks cover chord gestures, Dm recognition, timing, tracking loss, song progress,
 sample integrity, guitar voicings, rhythm subdivisions, and audio scheduling.
-Live hand accuracy and speaker latency still require hands-on testing.
+For an actual recorded-audio check, start the local server, open
+http://127.0.0.1:8000/audio-quality.html and click Run audio check. It renders C/Am/F/G
+and all seven complete study timelines, checking non-silent beats, distinct chord
+waveforms, finite samples and output headroom. This test page is excluded from
+release builds. Live hand accuracy and speaker latency still need hands-on checks.
 
 ## Deployment
 
@@ -228,7 +289,10 @@ camera compatibility.
 
 ## Sound files
 
-The bundled steel and nylon recordings are CC0. Source records and licenses are
+The 90 bundled steel and nylon recordings are CC0 and cover native MIDI 40–84.
+Notes outside that range, when transposing, reuse the nearest recording with pitch
+conversion. Picking strength adjusts level and brightness; small stroke variations
+are generated, not additional recorded velocity layers. The bundled recordings are CC0. Source records and licenses are
 retained in [steel](web/samples/steel/LICENSE.txt) and
 [nylon](web/samples/nylon/LICENSE.txt). The downloader and release builder verify
 SHA-256 hashes. Sample licensing applies to the sound files.

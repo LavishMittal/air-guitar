@@ -39,6 +39,8 @@ for(const [name,gesture] of Object.entries(GESTURES)){
   hand[3]=gesture.thumb?{x:.65,y:-.3}:{x:.2,y:-.3};
   hand[4]=gesture.thumb?{x:.95,y:-.35}:{x:.1,y:-.45};
   assert.equal(gestureChord(hand),name);
+  const {handPose}=await import('./web/gestures.mjs');
+  assert.equal(handPose(hand,1,1).chord,name,'Responsive geometry must retain all eight chord mappings.');
   const rotated=hand.map(({x,y})=>({x:-y*.5+2,y:x*.5+3}));
   assert.equal(gestureChord(rotated),name,'gesture should survive scale and rotation');
   assert(handIcon(name).includes('role="img"'));
@@ -62,6 +64,10 @@ assert(!isPlayPose(poseFor(1,false)),'folded thumb must not enable audio');
 assert(!isPlayPose(poseFor(4)),'open palm must not enable audio');
 const wrongFinger=poseFor(0);wrongFinger[12].y=-1.2;
 assert(!isPlayPose(wrongFinger),'middle finger cannot replace the left index');
+assert(!isPlayPose(wrongFinger,1,1),'Responsive mode must still require the index specifically.');
+const relaxed=poseFor(1);relaxed[8]={x:.4,y:-1.03};
+assert(!isPlayPose(relaxed,1,0),'Steady mode keeps its stricter extension rule.');
+assert(isPlayPose(relaxed,1,1),'Responsive mode accepts a slightly bent index.');
 assert(!isPlayPose(null));
 const hold=new HoldPlayer(),beats=[];
 for(let t=0;t<=960;t+=40)if(hold.update(true,'C',t,80))beats.push(t);
@@ -73,7 +79,7 @@ assert(!hold.update(true,'Dm',2000,80),'camera gap must not cause an immediate n
 const guided=new HoldPlayer();
 for(let t=0;t<=200;t+=40)guided.update(true,'C',t,80,false);
 assert(!guided.update(true,'G',240,80,false),'guide chord changes must wait for the next beat');
-assert.equal(SONGS.length,6);
+assert.equal(SONGS.length,7);
 const tayHai=SONGS.find(song=>song.id==='tay-hai');
 assert(tayHai);
 assert.deepEqual(tayHai.chords.slice(0,4),['C','Em','F','G']);
@@ -82,11 +88,11 @@ for(const song of SONGS){
   assert(song.chords.every(name=>CHORDS[name]));
   const lesson=new SongPractice();lesson.start(song);
   assert(!lesson.register('not a chord'));
-  for(let i=0;i<song.beats.reduce((a,b)=>a+b,0);i++)assert(lesson.register(lesson.target));
+  for(let i=0;i<song.beats.reduce((a,b)=>a+b,0);i+=.5)assert(lesson.register(lesson.target,.5));
   assert.equal(lesson.loops,1);assert.equal(lesson.step,0);assert.equal(lesson.hits,0);
   lesson.stop();assert.equal(lesson.target,null);
 }
-console.log('Passed Dm regression, left index-only gate, held beats, chord changes, dropout safety, and all six song guides.');
+console.log('Passed Dm regression, left index-only gate, held beats, chord changes, dropout safety, and all seven song guides.');
 
 const {ChordLatch,PoseGate}=await import('./web/gestures.mjs');
 const latch=new ChordLatch();
@@ -111,7 +117,7 @@ for(const [name,frets] of Object.entries(FRETS)){
   assert([0,1,2,3].flatMap(b=>rhythmEvents('fingerpick',b,name)).some(event=>event.strings.includes(5)),'fingerpicking must include the high E string');
   for(const style of Object.keys(RHYTHMS))for(let beat=0;beat<4;beat++){
     const events=rhythmEvents(style,beat,name);
-    assert(events.length>0);
+    assert(events.length>0||style==='sustain');
     for(const event of events){assert(event.offset>=0&&event.offset<1);assert(event.velocity>0&&event.velocity<=1);if(event.strings)assert(event.strings.every(i=>frets[i]>=0));}
   }
 }
@@ -123,7 +129,7 @@ engine.context={currentTime:1,
   createBufferSource:()=>({connect(){},disconnect(){},start(time){starts.push(time);},stop(time){stops.push(time);}}),
   createBiquadFilter:()=>({frequency:{value:0},Q:{value:0},connect(){},disconnect(){}}),
   createGain:()=>({gain:param(),connect(){},disconnect(){}})};
-engine.master={gain:param()};engine.reverb={};engine.buffer=()=>({duration:4});
+engine.master={gain:param()};engine.reverb={};engine.sample=()=>({buffer:{duration:4},rate:1,normalization:1});
 engine.play('C');assert.equal(starts.length,5);
 engine.play('C');assert(stops.some(t=>t<1.3&&t>1.05),'replucked strings must fade, not hard-stop');
 engine.play('G');assert(stops.every(t=>t>1.03),'no abrupt stop at the current audio time');
@@ -134,9 +140,9 @@ const manifest=JSON.parse(readFileSync(new URL('./web/samples/manifest.json',imp
 assert.equal(manifest.license,'CC0-1.0');
 let sampleCount=0;
 for(const bank of Object.values(manifest.banks))for(const [midi,asset] of Object.entries(bank)){
-  assert(Object.values(CHORDS).flat().includes(Number(midi)));
+  assert(Number(midi)>=40&&Number(midi)<=84);
   const bytes=readFileSync(new URL('./web'+asset.url,import.meta.url));
   assert.equal(createHash('sha256').update(bytes).digest('hex'),asset.sha256);sampleCount++;
 }
-assert.equal(sampleCount,38);
-console.log('Passed recorded-guitar checks: 38 verified samples, real six-string voicings, upstrokes, picking, soft string damping, and rhythm subdivisions.');
+assert.equal(sampleCount,90);
+console.log('Passed recorded-guitar checks: 90 verified samples, real six-string voicings, upstrokes, picking, soft string damping, and rhythm subdivisions.');

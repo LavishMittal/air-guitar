@@ -1,338 +1,365 @@
-import {CHORDS,FRETS,RHYTHMS,rhythmEvents,GuitarEngine} from './music.mjs';
-import {ChordLatch,PoseGate,handPose,isPlayPose,HoldPlayer} from './gestures.mjs';
+import {CHORDS,FRETS,TUNING,RHYTHMS,noteName,rhythmEvents,soundingChord,voicingFor,GuitarEngine} from './music.mjs';
+import {ChordLatch,PoseGate,handPose,isPlayPose} from './gestures.mjs';
 import {handIcon,gestureDescription,GESTURES,playHandIcon} from './hand-icons.mjs';
-import {SONGS,SongPractice} from './songs.mjs';
-const $=id=>document.getElementById(id);
-const guitar=new GuitarEngine(),hold=new HoldPlayer(),stable=new ChordLatch(),leftGate=new PoseGate();
-const practice=new SongPractice();
-let chosenSong=SONGS[0],previousMode=null;
-let trainingMode='coach';
-let observedChord=null;
-const defaults={volume:65,reverb:15,tempo:80,touch:75,rhythm:'ballad',tone:'warm',mode:'gesture',controlsVersion:2,swap:false};
+import {SONGS,songBeatAt,songSlicesAt,songEventsAt} from './songs.mjs';
+import {AudioTransport,StrumMotion} from './transport.mjs';
+
+const $=id=>document.getElementById(id),guitar=new GuitarEngine();
+const defaults={volume:70,reverb:12,touch:75,tempo:80,tone:'warm',rhythm:'ballad',mode:'manual',playMode:'hold',transpose:0,sensitivity:'responsive',swap:false,metronome:false,palmMute:false,controlsVersion:3};
 let settings={...defaults};
-try{const saved=JSON.parse(localStorage.getItem('air-guitar-studio')||'{}');for(const key of ['volume','reverb','tempo']){if(Number.isFinite(saved[key]))settings[key]=Math.min(key==='reverb'?70:key==='tempo'?140:100,Math.max(key==='tempo'?40:0,saved[key]));}if(['warm','bright','soft'].includes(saved.tone))settings.tone=saved.tone;if(saved.controlsVersion===2&&['manual','gesture'].includes(saved.mode))settings.mode=saved.mode;if(typeof saved.swap==='boolean')settings.swap=saved.swap;}catch{}
-try{const saved=JSON.parse(localStorage.getItem('air-guitar-studio')||'{}');if(RHYTHMS[saved.rhythm])settings.rhythm=saved.rhythm;if(Number.isFinite(saved.touch))settings.touch=Math.min(100,Math.max(25,saved.touch));}catch{}
-let nextAudioBeat=null,rhythmStep=0,soundBusy=false;
-let chord='C',count=0,tracker=null,stream=null,running=false,starting=false,frameId=0,lastFrame=-1,lastDetect=0,gateOpen=false,performanceMuted=false,flashTimer;
-const canvas=$('overlay'),ctx=canvas.getContext('2d'),video=$('video');
-function message(text,error=false){$('message').textContent=text;$('message').classList.toggle('error',error);}
+try{
+  const saved=JSON.parse(localStorage.getItem('air-guitar-studio')||'{}');
+  for(const [key,min,max] of [['volume',0,100],['reverb',0,50],['touch',25,100],['tempo',40,140],['transpose',-5,7]])if(Number.isFinite(saved[key]))settings[key]=Math.max(min,Math.min(max,saved[key]));
+  if(['warm','bright','soft'].includes(saved.tone))settings.tone=saved.tone;
+  if(RHYTHMS[saved.rhythm])settings.rhythm=saved.rhythm;
+  if(['responsive','balanced','steady'].includes(saved.sensitivity))settings.sensitivity=saved.sensitivity;
+  if(saved.controlsVersion===3){if(['manual','gesture'].includes(saved.mode))settings.mode=saved.mode;if(['hold','motion'].includes(saved.playMode))settings.playMode=saved.playMode;}
+  for(const key of ['swap','metronome','palmMute'])if(typeof saved[key]==='boolean')settings[key]=saved[key];
+}catch{}
+let chord='C',count=0,chosenSong=SONGS[0],lessonActive=false,lessonPosition=0,shownBeat=null,rhythmOverride=false;
+let demo=false,keyboardPlay=false,finishing=false,performanceMuted=false,audioEpoch=0,loading=0,checkingSound=false,needsAttack=true;
+let running=false,starting=false,stream=null,worker=null,frameId=0,lastFrame=-1,lastSent=0,frameBusy=false,cameraEpoch=0,lastTracking=0,gateOpen=false,observedChord=null;
+const stable=new ChordLatch(65),leftGate=new PoseGate(45,140),motion=new StrumMotion();
+const canvas=$('overlay'),ctx=canvas.getContext('2d'),video=$('video'),visualTimers=new Set();
+const baseChord=name=>({Em7:'Em',Cadd9:'C',A7:'A',Fmaj7:'F'}[name]||name);
+const response=()=>({responsive:1,balanced:.5,steady:0}[settings.sensitivity]);
+// Keep every instruction outside the video rectangle, including during lessons.
+for(const selector of ['.camera-left-guide','#camera-guide','#live-trainer','.stage-bottom','.wave-dock'])$('performance-guides').append(document.querySelector(selector));
+function setCameraFocus(expanded){
+  document.querySelector('.workspace').classList.toggle('camera-expanded',expanded);
+  $('camera-focus').textContent=expanded?'Compact view':'Expand view';$('camera-focus').setAttribute('aria-pressed',String(expanded));
+}
+$('camera-focus').addEventListener('click',()=>setCameraFocus($('camera-focus').getAttribute('aria-pressed')!=='true'));
+const icon=name=>GESTURES[baseChord(name)]?handIcon(baseChord(name)):'<span class="note-symbol" aria-hidden="true">♮</span>';
+const description=name=>GESTURES[baseChord(name)]?gestureDescription(baseChord(name)):`${name}: use the chord menu or fretboard`;
+const transport=new AudioTransport({clock:()=>guitar.context?.currentTime||0,schedule:scheduleBeat});
 function save(){try{localStorage.setItem('air-guitar-studio',JSON.stringify(settings));}catch{}}
+function message(text,error=false){if($('message').textContent!==text)$('message').textContent=text;$('message').classList.toggle('error',error);}
+function at(when,callback){const id=setTimeout(()=>{visualTimers.delete(id);callback();},Math.max(0,(when-(guitar.context?.currentTime||0))*1000));visualTimers.add(id);}
+function clearVisuals(){for(const id of visualTimers)clearTimeout(id);visualTimers.clear();}
 function applySettings(){
-  for(const key of ['volume','reverb','tempo'])$(key).value=settings[key];
-  $('tone').value=settings.tone;$('chord-mode').value=settings.mode;$('swap').checked=settings.swap;
-  $('volume-value').textContent=`${settings.volume}%`;$('reverb-value').textContent=`${settings.reverb}%`;
-  $('tempo-value').textContent=`${settings.tempo} BPM`;
-  $('rhythm').value=settings.rhythm;$('touch').value=settings.touch;
-  $('touch-value').textContent=settings.touch<45?'Gentle':settings.touch>85?'Strong':'Natural';
-  $('rhythm-pattern').textContent=RHYTHMS[settings.rhythm].pattern;
-  if(practice.song)$('training-rhythm').textContent=RHYTHMS[settings.rhythm].pattern;
-  guitar.setVolume(settings.volume/100);guitar.setAmbience(settings.reverb/100);
+  for(const key of ['volume','reverb','touch','tempo','tone','rhythm','transpose'])$(key).value=settings[key];
+  $('chord-mode').value=settings.mode;$('play-mode').value=settings.playMode;
+  $('sensitivity').value=settings.sensitivity;stable.stable.delay=180-115*response();leftGate.attack=120-75*response();motion.setSensitivity(response());
+  for(const key of ['swap','metronome'])$(key).checked=settings[key];$('palm-mute').checked=settings.palmMute;
+  for(const key of ['volume','reverb','touch'])$(key+'-value').textContent=settings[key]+'%';
+  $('tempo-value').textContent=settings.tempo+' BPM';$('rhythm-pattern').textContent=RHYTHMS[settings.rhythm].pattern;
+  $('control-hint').textContent=settings.mode==='manual'?'Buttons and keys own chord selection. The camera can control rhythm without replacing your selected chord.':'Right-hand fingers select chords. Clicking a chord returns to manual control.';
+  $('left-guide-title').textContent=settings.playMode==='hold'?'Hold L shape':'Move down / up';
+  $('left-guide-copy').textContent=settings.playMode==='hold'?'Index up + thumb out':'Left hand strums';
+  transport.bpm=settings.tempo;guitar.setVolume(settings.volume/100);guitar.setAmbience(settings.reverb/100);
+  if(lessonActive)renderSongPitch(true);
 }
-function selectChord(name){
+function setChord(name){
   if(!CHORDS[name])return;chord=name;
-  $('chord-name').replaceChildren(document.createTextNode(name+' '));
-  const small=document.createElement('small');small.textContent=name.endsWith('m')?'minor':'major';$('chord-name').append(small);
-  document.querySelectorAll('.chord').forEach(b=>{const selected=b.dataset.chord===name;b.classList.toggle('selected',selected);b.setAttribute('aria-pressed',String(selected));});
-  $('current-gesture').innerHTML=handIcon(name)+`<span>${gestureDescription(name)}<small>Left index + thumb out to play; lower to pause</small></span>`;
-  document.querySelectorAll('.camera-chord').forEach(b=>{
-    b.classList.toggle('selected',b.dataset.chord===name);
-    b.setAttribute('aria-pressed',String(b.dataset.chord===name));
-  });
-  $('camera-target').textContent=`${name} · ${GESTURES[name].count} up · thumb ${GESTURES[name].thumb?'out':'in'}`;
-  $('stage-chord').textContent=name;
-  const colors={C:'#f4b9c8',G:'#e8c99e',Am:'#d5b2e5',F:'#f3ae9c',D:'#bdc4ed',Em:'#e4a8ce',A:'#eed0ab',Dm:'#c6acd9'};
-  document.documentElement.style.setProperty('--chord-color',colors[name]);
-  if(practice.song)updateTrainingStatus();
+  const sounds=soundingChord(name,settings.transpose),voicing=voicingFor(name,settings.transpose);
+  $('chord-name').textContent=name;$('audio-stage-chord').textContent=sounds;$('chord-detail').textContent=`Sounds ${sounds}${settings.transpose?' · shape '+name:''}`;
+  const colors={C:'#a5d9f5',G:'#a6c7eb',Am:'#b8b7ee',F:'#9bd7d3',D:'#a4c4ff',Em:'#bdcde2',A:'#b2d8ee',Dm:'#b1c4e9'};
+  document.documentElement.style.setProperty('--chord-color',colors[baseChord(name)]||'#a5d9f5');
+  for(const button of document.querySelectorAll('[data-chord]')){const selected=button.dataset.chord===name||(button.classList.contains('camera-chord')&&button.dataset.chord===baseChord(name));button.classList.toggle('selected',selected);button.setAttribute('aria-pressed',String(selected));}
+  $('current-gesture').innerHTML=icon(name)+`<span>${description(name)}</span>`;
   document.querySelectorAll('.string-key').forEach((button,i)=>{
-    const fret=FRETS[name][i];button.disabled=fret<0;
-    button.querySelector('small').textContent=fret<0?'Muted':fret===0?'Open':`Fret ${fret}`;
-    button.setAttribute('aria-label',`Pick ${['low E','A','D','G','B','high E'][i]} string, ${fret<0?'muted':`fret ${fret}`}`);
+    const fret=voicing.frets[i];button.disabled=fret<0;button.querySelector('small').textContent=fret<0?'Muted':`${fret===0?'Open':'Fret '+fret} · ${noteName(TUNING[i]+fret+voicing.shift)}`;
+    button.setAttribute('aria-label',`Pick ${['low E','A','D','G','B','high E'][i]} string, ${fret<0?'muted':noteName(TUNING[i]+fret+voicing.shift)}`);
   });
+  const root=((CHORDS[name][0]+settings.transpose)%12+12)%12;
+  document.querySelectorAll('.fret-note').forEach(button=>{const midi=Number(button.dataset.midi)+settings.transpose;button.querySelector('span').textContent=noteName(midi).replace(/-?\d+$/,'');button.classList.toggle('root-note',midi%12===root);button.setAttribute('aria-label',`String ${button.dataset.string}, fret ${button.dataset.fret}, ${noteName(midi)}`);});
 }
-Object.keys(CHORDS).forEach((name,i)=>{
-  const b=document.createElement('button');b.className='chord';b.dataset.chord=name;
-  b.innerHTML=`<span class="shortcut">${i+1}</span><span class="note">${name}</span><span class="quality">${name.endsWith('m')?'minor':'major'}</span>${handIcon(name)}<span class="gesture-caption">${GESTURES[name].count} up · thumb ${GESTURES[name].thumb?'out':'in'}</span>`;
-  b.title=gestureDescription(name);
-  b.setAttribute('aria-label',`Select ${name} chord, key ${i+1}`);b.addEventListener('click',()=>selectChord(name));$('chord-rack').append(b);
-});
-for(const name of ['C','D','G','Em','Am','A','F','Dm']){
-  const b=document.createElement('button');b.className='camera-chord';b.dataset.chord=name;
-  b.innerHTML=handIcon(name)+`<span>${name}</span>`;
-  b.setAttribute('aria-label',`${name}: ${gestureDescription(name)}`);
-  b.title=gestureDescription(name);b.addEventListener('click',()=>selectChord(name));
-  $('camera-chords').append(b);
-}
-document.querySelectorAll('[data-pick]').forEach(b=>b.addEventListener('click',()=>selectChord(b.dataset.pick)));
-async function prepareSound(tone=settings.tone){
-  soundBusy=true;if(!guitar.readyBanks.has(guitar.bank(tone)))$('sound-source').textContent='LOADING';
+async function prepareSound(){
+  const tone=settings.tone;loading++;
+  if(!guitar.readyBanks.has(guitar.bank(tone))){$('sound-source').textContent='LOADING';$('sample-status').textContent='Loading and decoding guitar recordings…';}
   try{
     const recorded=await guitar.prepare(tone);
-    if(tone===settings.tone){
-      $('sound-source').textContent=recorded?'RECORDED':'BACKUP SOUND';
-      const status=recorded?`${tone==='soft'?'Nylon fingerstyle':'Steel-string guitar'} recordings ready.`:'Guitar recordings could not load. Using a backup sound.';
-      if($('sample-status').textContent!==status)$('sample-status').textContent=status;
-      $('retry-sound').hidden=recorded;
-    }
-    return recorded;
-  }catch(error){
-    $('sound-source').textContent='SOUND UNAVAILABLE';
-    $('sample-status').textContent=error.message;
-    $('retry-sound').hidden=false;message(error.message,true);
-    throw error;
-  }finally{soundBusy=false;}
+    if(tone!==settings.tone)return prepareSound();
+    $('sound-source').textContent=recorded?'RECORDED':'BACKUP';
+    $('sample-status').textContent=recorded?`${tone==='soft'?'Nylon':'Steel'} recordings ready · ${guitar.context.sampleRate/1000} kHz`:'Recordings unavailable. Backup synthesis is active; retry to restore the guitar voice.';
+    $('retry-sound').hidden=recorded;return recorded;
+  }catch(error){$('sound-source').textContent='AUDIO ERROR';$('sample-status').textContent=error.message;$('retry-sound').hidden=false;message(error.message,true);throw error;}
+  finally{loading--;}
 }
-async function strum(up=false,fromCamera=false,asBeat=false){
-  if(running&&(!gateOpen||performanceMuted)){
-    if(!fromCamera)message('Hold your LEFT index + thumb out before playing. Lower it to pause.');
-    return;
+function audibleOptions(extra={}){return {velocity:settings.touch/100,transpose:settings.transpose,palmMute:settings.palmMute,...extra};}
+function pulse(name,plays=1,beat=0){
+  setChord(name);count+=plays;$('strum-count').textContent=count+' plays';
+  document.querySelectorAll('#beat-lights i').forEach((node,i)=>node.classList.toggle('active',i===beat%4));
+  $('session-status').textContent=demo?'Listening to '+chosenSong.title:'In time';
+}
+async function manualStrum(up=false){
+  if(settings.volume===0){message('Volume is at zero. Raise Volume in the sound desk to hear the guitar.',true);return;}
+  const epoch=audioEpoch;
+  try{await prepareSound();if(epoch!==audioEpoch)return;const played=chord;guitar.play(played,settings.tone,up,audibleOptions());pulse(played,1,transport.position);
+    message(`${played} · ${up?'up':'down'}stroke · ${CHORDS[played].map(n=>noteName(n+settings.transpose)).join(' / ')}`);
+    if(lessonActive&&!transport.running){
+      if(lessonPosition>=chosenSong.totalBeats)lessonPosition=0;
+      const view=songBeatAt(chosenSong,lessonPosition);
+      if(baseChord(played)===baseChord(view.chord)){lessonPosition++;renderTraining(view,view.hit+1);if(lessonPosition>=view.total)finishLesson();}
+      else $('training-status').textContent=`Choose ${view.chord} to continue this phrase.`;
+    }
+  }catch{}
+}
+function userChooseChord(name){
+  if(!CHORDS[name])return;
+  if(demo||checkingSound)stopPlayback();
+  settings.mode='manual';if(lessonActive)$('training-mode').value='coach';applySettings();save();setChord(name);
+  if(!transport.running)manualStrum();else message(`${name} selected. It will play on the next beat.`);
+}
+function requestedPlay(){return !finishing&&!checkingSound&&(demo||keyboardPlay||(running&&gateOpen&&!performanceMuted&&settings.playMode==='hold'));}
+function scheduleBeat({when,beat,duration}){
+  if(!requestedPlay()){needsAttack=true;return false;}
+  let played=chord,view=null,rhythm=settings.rhythm;
+  if(lessonActive){
+    view=songBeatAt(chosenSong,lessonPosition);
+    const follows=demo||$('training-mode').value==='follow';
+    if(!follows&&baseChord(chord)!==baseChord(view.chord)){
+      needsAttack=true;at(when,()=>{renderTraining(view,view.hit);$('training-status').textContent=`Waiting for ${view.chord}. The beat clock keeps time.`;});return false;
+    }
+    played=view.chord;rhythm=rhythmOverride?settings.rhythm:view.rhythm;
   }
-  try{
-    if(fromCamera&&soundBusy)return;
-    await prepareSound();
-    if(fromCamera&&(!running||!gateOpen||performanceMuted))return;
-    const played=chord;
-    let strokes=1;
-    if(asBeat){
-      const duration=60/settings.tempo,now=guitar.context.currentTime;
-      if(nextAudioBeat===null||nextAudioBeat<now-.12)nextAudioBeat=now+.03;
-      const events=rhythmEvents(settings.rhythm,rhythmStep++,played);strokes=events.length;
-      for(const event of events)guitar.play(played,settings.tone,event.up,{when:nextAudioBeat+event.offset*duration,velocity:settings.touch/100*event.velocity,strings:event.strings});
-      nextAudioBeat+=duration;
-    }else guitar.play(played,settings.tone,up,{velocity:settings.touch/100});
-    count+=strokes;$('strum-count').textContent=count;
-    $('stage').classList.add('sounding');
-    $('strum-flash').classList.add('active');document.querySelector('.string-visual').classList.add('playing');
-    clearTimeout(flashTimer);flashTimer=setTimeout(()=>{$('strum-flash').classList.remove('active');document.querySelector('.string-visual').classList.remove('playing');$('stage').classList.remove('sounding');},450);
-    $('session-status').textContent='In the groove';
-    message(`${played} ${played.endsWith('m')?'minor':'major'} · ${up?'upstroke':'downstroke'}`);
-    if(practice.song){
-      if(practice.register(played)){
-        renderLesson();if(trainingMode==='follow')selectChord(practice.target);
-        updateTrainingStatus();
-        message(`Played ${played}. Next: ${practice.target} · beat ${practice.hits+1} of ${practice.required}.`);
-      }else message(`The guide needs ${practice.target}. Select it, then strum to continue.`);
-    }
-  }catch(error){message(error.message,true);}
+  const musicalBeat=lessonActive?lessonPosition:beat;
+  const events=lessonActive?songEventsAt(chosenSong,lessonPosition,rhythmOverride?settings.rhythm:undefined,settings.transpose):rhythmEvents(rhythm,musicalBeat,played,settings.transpose);
+  if(needsAttack&&!events.some(event=>event.offset===0))events.unshift({offset:0,chord:played,up:false,velocity:.85});needsAttack=false;
+  for(const event of events){
+    if(lessonActive&&!demo&&$('training-mode').value==='coach'&&baseChord(event.chord||played)!==baseChord(chord))continue;
+    guitar.play(event.chord||played,settings.tone,event.up,audibleOptions({when:when+event.offset*duration,velocity:settings.touch/100*event.velocity,strings:event.strings}));
+  }
+  if(settings.metronome)guitar.click(when,musicalBeat%4===0);
+  const index=lessonPosition,slices=lessonActive?songSlicesAt(chosenSong,index):[];
+  if(lessonActive)lessonPosition++;
+  at(when,()=>{
+    pulse(played,events.length,musicalBeat);
+    $('transport-state').textContent=demo?'LISTENING':lessonActive?'PRACTISING':'PLAYING';
+    if(view){if(!rhythmOverride){settings.rhythm=view.rhythm;$('rhythm').value=view.rhythm;$('rhythm-pattern').textContent=RHYTHMS[view.rhythm].pattern;}renderTraining(view,view.hit+1);$('training-status').textContent=`${demo?'Listening':'Playing'} · ${view.section} · bar ${Math.floor(index/4)+1} · beat ${index%4+1}`;}
+  });
+  // A chord may begin halfway through this beat. Show its gesture when it sounds.
+  for(const slice of slices.filter(slice=>slice.offset>0))at(when+slice.offset*duration,()=>{if(demo||$('training-mode').value==='follow')setChord(slice.view.chord);renderTraining(slice.view,0);});
+  if(lessonActive&&lessonPosition>=view.total){
+    if($('loop-song').checked)lessonPosition=0;
+    else{finishing=true;at(when+duration,finishLesson);}
+  }
+  return true;
 }
-function mutePerformance(){performanceMuted=true;hold.reset();guitar.mute();message('Muted. Lower your left hand, then form the play pose to resume.');}
-$('strum').addEventListener('click',()=>strum());$('mute').addEventListener('click',mutePerformance);
+function ensureTransport(){if(!transport.running)transport.start({bpm:settings.tempo,position:transport.position});}
+async function toggleRhythm(){
+  if(keyboardPlay||demo){stopPlayback();message('Paused. Press Play rhythm to continue.');return;}
+  const epoch=audioEpoch;
+  try{await prepareSound();if(epoch!==audioEpoch)return;if(lessonActive&&lessonPosition>=chosenSong.totalBeats)lessonPosition=0;
+    keyboardPlay=true;performanceMuted=false;finishing=false;ensureTransport();renderPlayButton();message(lessonActive?'Practice running. Stop pauses the phrase.':'Steady rhythm started. Choose another chord while it plays.');
+  }catch{}
+}
+function renderPlayButton(){$('play-rhythm').textContent=demo?'Ⅱ Pause demo':keyboardPlay?'Ⅱ Pause rhythm':'▶ Play rhythm';$('play-rhythm').setAttribute('aria-pressed',String(keyboardPlay||demo));}
+function stopPlayback(mute=true){
+  audioEpoch++;checkingSound=false;clearVisuals();transport.stop();keyboardPlay=false;demo=false;finishing=false;performanceMuted=true;needsAttack=true;
+  if(mute)guitar.mute();$('transport-state').textContent='PAUSED';$('session-status').textContent='Studio paused';
+  document.querySelectorAll('#beat-lights i').forEach(node=>node.classList.remove('active'));renderPlayButton();$('listen-song').textContent='▶ Listen to accompaniment';
+}
+function finishLesson(){
+  stopPlayback(false);lessonPosition=chosenSong.totalBeats;
+  $('training-status').textContent='Phrase complete. Listen again or practise it at your own pace.';
+  message('Accompaniment complete. The last chord is allowed to ring.');
+}
+function renderTraining(view=songBeatAt(chosenSong,Math.min(lessonPosition,chosenSong.totalBeats-1)),completed=view.hit){
+  shownBeat=view;$('live-trainer').hidden=!lessonActive;$('audio-stage').hidden=!lessonActive||running;$('empty-stage').hidden=lessonActive||running;$('stage').classList.toggle('training-on',lessonActive);
+  $('training-current').textContent=view.chord;$('training-next').textContent=view.next;
+  $('training-current-icon').innerHTML=icon(view.chord);$('training-next-icon').innerHTML=icon(view.next);
+  $('training-section').textContent=view.section.toUpperCase();$('training-position').textContent=`SOUNDS ${soundingChord(view.chord,settings.transpose)}`;
+  $('training-count').textContent=`${Math.min(completed,view.required)} / ${view.required} beats`;
+  $('training-beats').replaceChildren();for(let i=0;i<4;i++){const mark=document.createElement('span');mark.className='training-beat'+(i<=Math.floor(view.position%4)?' done':'');mark.textContent=i+1;$('training-beats').append(mark);}
+  document.querySelectorAll('.song-step').forEach((node,i)=>node.classList.toggle('active',i===view.step));
+}
+function chooseSong(song){
+  stopPlayback();lessonActive=false;lessonPosition=0;chosenSong=song;shownBeat=null;rhythmOverride=false;
+  $('live-trainer').hidden=true;$('stage').classList.remove('training-on');$('training-exit').hidden=true;
+  document.querySelectorAll('.song-choice').forEach(node=>{const selected=node.dataset.song===song.id;node.classList.toggle('selected',selected);node.setAttribute('aria-pressed',String(selected));});
+  $('song-title').textContent=song.title;$('audio-stage-title').textContent=song.title;$('quick-listen').textContent='Listen to '+song.title;$('audio-stage').hidden=true;$('empty-stage').hidden=running;$('song-artist').textContent=song.artist;$('song-section').textContent=song.section;
+  $('song-key').textContent=`${song.recordingKey} recording · ${song.key} shapes`;$('song-tip').textContent=song.tip;$('song-note').textContent=song.note;renderSongPitch();
+  $('training-source').href=song.source;$('training-status').textContent='Listen without the camera, then choose a practice mode.';
+  $('song-timeline').replaceChildren();song.chords.forEach((name,i)=>{const node=document.createElement('div');node.className='song-step';node.innerHTML=`<strong>${name}</strong><small>${song.beats[i]} beats</small>`;node.title=song.sections[i];$('song-timeline').append(node);});
+}
+function renderSongPitch(live=false){
+  const shift=live?settings.transpose:$('song-pitch').value==='recording'?chosenSong.recordingShift:0,tempo=live?settings.tempo:Math.max(40,Math.round(chosenSong.tempo*Number($('song-speed').value)*2)/2);
+  $('song-playback-info').textContent=`Sounds ${soundingChord(chosenSong.key,shift)} · ${Number(tempo.toFixed(1))} BPM · ${chosenSong.key} gestures`;
+}
+function applySongPitch(){
+  settings.transpose=$('song-pitch').value==='recording'?chosenSong.recordingShift:0;
+  settings.tempo=Math.max(40,Math.round(chosenSong.tempo*Number($('song-speed').value)*2)/2);renderSongPitch();
+}
+async function startLesson(listen=false){
+  stopPlayback();lessonPosition=0;lessonActive=true;performanceMuted=false;rhythmOverride=false;applySongPitch();settings.rhythm=chosenSong.rhythm;settings.palmMute=false;applySettings();setChord(chosenSong.chords[0]);
+  $('training-exit').hidden=false;renderTraining();
+  if(!listen){
+    if($('training-mode').value==='follow')setChord(chosenSong.chords[0]);
+    $('training-status').textContent='Press Play rhythm for camera-free practice, or enable the camera and use your left play pose.';
+    message('Practice ready. Easy mode changes chords; Coach waits for your selected shape.');
+    $('stage').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth',block:'center'});return;
+  }
+  const epoch=audioEpoch;
+  try{await prepareSound();if(epoch!==audioEpoch)return;demo=true;finishing=false;performanceMuted=false;ensureTransport();renderPlayButton();$('listen-song').textContent='Ⅱ Pause accompaniment';
+    message('Listen mode: the app plays the accompaniment. No hand pose is required.');
+    $('stage').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth',block:'center'});
+  }catch{}
+}
+async function soundCheck(){
+  if(settings.volume===0){message('Raise Volume above zero, then run Check sound.',true);return;}
+  stopPlayback();checkingSound=true;lessonActive=false;settings.transpose=0;applySettings();$('audio-stage').hidden=true;$('empty-stage').hidden=running;$('live-trainer').hidden=true;$('stage').classList.remove('training-on');$('training-exit').hidden=true;
+  const epoch=audioEpoch;
+  try{await prepareSound();if(epoch!==audioEpoch)return;settings.mode='manual';applySettings();save();
+    const start=guitar.context.currentTime+.05;
+    ['C','Am','F','G'].forEach((name,i)=>{const when=start+i*1.15;guitar.play(name,settings.tone,false,audibleOptions({when,transpose:0,palmMute:false}));at(when,()=>{pulse(name);message(`Sound check ${i+1}/4 · ${name} · ${CHORDS[name].map(noteName).join(' / ')}`);});});
+    at(start+4.6,()=>{checkingSound=false;performanceMuted=true;message('Four different chords played. If the output meter moved but you heard nothing, check the browser tab and your device audio output.');});
+  }catch{checkingSound=false;}
+}
+
+// Build controls from the same chord and note data used by the sound engine.
+for(const [value,rhythm] of Object.entries(RHYTHMS))$('rhythm').add(new Option(rhythm.label,value));
+for(let shift=-5;shift<=7;shift++)$('transpose').add(new Option(shift===0?'Original shapes · no shift':`${shift>0?'+':''}${shift} semitones`,shift));
+Object.keys(GESTURES).forEach((name,i)=>{
+  const node=document.createElement('button');node.className='chord';node.dataset.chord=name;node.innerHTML=`<span class="shortcut">${i+1}</span><span class="note">${name}</span><span class="quality">${name.endsWith('m')?'minor':'major'}</span>${icon(name)}<span class="gesture-caption">${GESTURES[name].count} up · thumb ${GESTURES[name].thumb?'out':'in'}</span>`;
+  node.setAttribute('aria-label',`Select ${name} chord, key ${i+1}`);node.addEventListener('click',()=>userChooseChord(name));$('chord-rack').append(node);
+});
+for(const name of ['C','D','G','Em','Am','A','F','Dm']){
+  const node=document.createElement('button');node.className='camera-chord';node.dataset.chord=name;node.innerHTML=icon(name)+`<span>${name}</span>`;
+  node.setAttribute('aria-label',`${name}: ${description(name)}`);node.addEventListener('click',()=>userChooseChord(name));$('camera-chords').append(node);
+}
+for(const name of Object.keys(CHORDS).filter(name=>!GESTURES[name]))$('extra-chord').add(new Option(name,name));
+$('camera-left-icon').innerHTML=playHandIcon();
+for(let string=0;string<6;string++){
+  const node=document.createElement('button');node.className='string-key';node.innerHTML=`<span>STRING ${6-string}</span><strong>${['Low E','A','D','G','B','High E'][string]}</strong><small></small>`;
+  node.addEventListener('click',async()=>{const epoch=audioEpoch;try{await prepareSound();if(epoch!==audioEpoch)return;const {frets,shift}=voicingFor(chord,settings.transpose),midi=TUNING[string]+frets[string]+shift;guitar.playNote(midi,settings.tone,audibleOptions({string}));noteFlash(node,midi);}catch{}});$('guitar-strings').append(node);
+}
+$('fretboard').append(Object.assign(document.createElement('span'),{className:'fret-label',textContent:'FRET'}));
+for(let fret=0;fret<=12;fret++)$('fretboard').append(Object.assign(document.createElement('span'),{className:'fret-label',textContent:String(fret)}));
+for(let string=5;string>=0;string--){
+  $('fretboard').append(Object.assign(document.createElement('span'),{className:'string-label',textContent:['E','A','D','G','B','e'][string]}));
+  for(let fret=0;fret<=12;fret++){
+    const midi=TUNING[string]+fret,node=document.createElement('button');node.className='fret-note';node.dataset.midi=midi;node.dataset.string=6-string;node.dataset.fret=fret;node.innerHTML='<span></span>';
+    node.addEventListener('click',async()=>{const epoch=audioEpoch;try{await prepareSound();if(epoch!==audioEpoch)return;guitar.playNote(midi+settings.transpose,settings.tone,audibleOptions({string}));noteFlash(node,midi+settings.transpose);}catch{}});$('fretboard').append(node);
+  }
+}
+function noteFlash(node,midi){node.classList.add('picked');setTimeout(()=>node.classList.remove('picked'),250);count++;$('strum-count').textContent=count+' plays';message(`Picked ${noteName(midi)} · string ${node.dataset.string||'voice'}`);}
+for(const song of SONGS){
+  const node=document.createElement('button');node.className='song-choice';node.dataset.song=song.id;node.innerHTML=`<strong>${song.title}</strong><small>${song.artist}</small><span><span>${song.recordingKey} / ${song.tempo} BPM</span><span>${song.totalBeats/4} BARS ↗</span></span>`;
+  node.addEventListener('click',()=>chooseSong(song));$('song-list').append(node);
+}
+$('song-count').textContent=SONGS.length+' ACCOMPANIMENT STUDIES';
+$('quick-listen').addEventListener('click',()=>startLesson(true));
+$('listen-song').addEventListener('click',()=>demo?stopPlayback():startLesson(true));$('practise-song').addEventListener('click',()=>startLesson(false));
+$('training-restart').addEventListener('click',()=>startLesson(demo));
+for(const key of ['song-pitch','song-speed'])$(key).addEventListener('change',()=>{renderSongPitch();if(lessonActive)startLesson(demo);});
+$('training-exit').addEventListener('click',()=>{stopPlayback();lessonActive=false;$('audio-stage').hidden=true;$('empty-stage').hidden=running;$('live-trainer').hidden=true;$('stage').classList.remove('training-on');$('training-exit').hidden=true;message('Free play. Choose a chord and strum.');});
+$('training-mode').addEventListener('change',()=>{if(demo)stopPlayback();if(lessonActive){renderTraining();message($('training-mode').value==='follow'?'Automatic chord changes enabled.':'Coach enabled. Match the displayed chord using buttons or gestures.');}});
+$('play-rhythm').addEventListener('click',toggleRhythm);$('strum').addEventListener('click',()=>manualStrum());$('upstroke').addEventListener('click',()=>manualStrum(true));
+$('mute').addEventListener('click',()=>{stopPlayback();message('Stopped. Press Play rhythm, strum, or release and form your play pose to resume.');});
+$('sound-check').addEventListener('click',soundCheck);$('retry-sound').addEventListener('click',()=>prepareSound().catch(()=>{}));
+$('extra-chord').addEventListener('change',()=>{if($('extra-chord').value)userChooseChord($('extra-chord').value);});
+for(const key of ['volume','touch','reverb','tempo'])$(key).addEventListener('input',()=>{settings[key]=Number($(key).value);applySettings();save();if(key==='volume'&&settings.volume===0)message('Volume is at zero. Raise it to hear your guitar.');});
+for(const key of ['rhythm','transpose'])$(key).addEventListener('change',()=>{settings[key]=key==='transpose'?Number($(key).value):$(key).value;if(key==='rhythm'&&lessonActive)rhythmOverride=true;applySettings();setChord(chord);save();});
+$('tone').addEventListener('change',async()=>{settings.tone=$('tone').value;applySettings();save();try{await prepareSound();}catch{}});
+$('chord-mode').addEventListener('change',()=>{settings.mode=$('chord-mode').value;stable.reset();applySettings();save();message(settings.mode==='manual'?'Manual chord control. Choose any chord; it stays selected.':'Right-hand chord selection enabled.');});
+$('play-mode').addEventListener('change',()=>{settings.playMode=$('play-mode').value;motion.reset();if(!keyboardPlay&&!demo)stopPlayback();applySettings();save();});
+$('sensitivity').addEventListener('change',()=>{settings.sensitivity=$('sensitivity').value;stable.reset();leftGate.reset();motion.reset();gateOpen=false;applySettings();save();message('Gesture response updated. Responsive needs less finger straightening and confirms changes sooner.');});
+for(const [id,key] of [['metronome','metronome'],['palm-mute','palmMute'],['swap','swap']])$(id).addEventListener('change',()=>{settings[key]=$(id).checked;if(key==='swap'){leftGate.reset();stable.reset();gateOpen=false;motion.reset();if(!keyboardPlay&&!demo)guitar.mute();}save();});
+$('help').addEventListener('click',()=>$('help-dialog').showModal());$('close-help').addEventListener('click',()=>$('help-dialog').close());
+$('reset').addEventListener('click',()=>{stopPlayback();settings={...defaults};applySettings();save();lessonActive=false;chooseSong(SONGS[0]);setChord('C');count=0;$('strum-count').textContent='0 plays';message('Settings reset. Start with Check sound.');});
 document.addEventListener('keydown',event=>{
   if(event.ctrlKey||event.metaKey||event.altKey||$('help-dialog').open||['INPUT','SELECT','TEXTAREA'].includes(event.target.tagName))return;
-  if(event.code==='Space'){event.preventDefault();if(!event.repeat)strum(event.shiftKey);}
-  if(!event.repeat&&/^[1-8]$/.test(event.key))selectChord(Object.keys(CHORDS)[Number(event.key)-1]);
-  if(event.key.toLowerCase()==='m')mutePerformance();
+  if(event.code==='Space'&&!event.target.closest('button,a')){event.preventDefault();if(!event.repeat)manualStrum(event.shiftKey);}
+  if(!event.repeat&&/^[1-8]$/.test(event.key))userChooseChord(Object.keys(GESTURES)[Number(event.key)-1]);
+  if(!event.repeat&&event.key.toLowerCase()==='m'){stopPlayback();message('Stopped and muted.');}
 });
-for(const key of ['volume','reverb','tempo','touch'])$(key).addEventListener('input',()=>{settings[key]=Number($(key).value);if(key==='tempo')nextAudioBeat=null;applySettings();save();});
-$('tone').addEventListener('change',async()=>{settings.tone=$('tone').value;save();await prepareSound().catch(()=>{});});
-$('rhythm').addEventListener('change',()=>{settings.rhythm=$('rhythm').value;rhythmStep=0;nextAudioBeat=null;applySettings();save();});
-$('retry-sound').addEventListener('click',()=>prepareSound().catch(()=>{}));
-for(let i=0;i<6;i++){
-  const button=document.createElement('button');button.className='string-key';
-  button.innerHTML=`<span>STRING ${6-i}</span><strong>${['Low E','A','D','G','B','High E'][i]}</strong><i></i><small>Open</small>`;
-  button.addEventListener('click',async()=>{
-    if(running&&(!gateOpen||performanceMuted)){message('Hold your left play pose before picking a string.');return;}
-    try{await prepareSound();}catch{return;}if(running&&(!gateOpen||performanceMuted))return;
-    guitar.play(chord,settings.tone,false,{strings:[i],velocity:settings.touch/100});
-    button.classList.add('picked');setTimeout(()=>button.classList.remove('picked'),220);
-    message(`Picked ${['low E','A','D','G','B','high E'][i]} · ${chord}`);
-  });$('guitar-strings').append(button);
-}
-$('chord-mode').addEventListener('change',()=>{settings.mode=$('chord-mode').value;stable.reset();save();message(settings.mode==='gesture'?'Match a chord’s RIGHT-hand icon. Thumb folded: C, G, Am, F. Thumb out: D, Em, A, Dm.':'Pick a chord below or use number keys.');});
-$('swap').addEventListener('change',()=>{settings.swap=$('swap').checked;hold.reset();leftGate.reset();gateOpen=false;guitar.mute();stable.reset();save();});
-$('reset').addEventListener('click',()=>{stopLesson();settings={...defaults};applySettings();save();hold.reset();stable.reset();gateOpen=false;count=0;$('strum-count').textContent='0';selectChord('C');message('Settings reset. Select a chord and press Space.');});
-$('help').addEventListener('click',()=>$('help-dialog').showModal());$('close-help').addEventListener('click',()=>$('help-dialog').close());
-async function loadTracker(){
-  if(tracker)return;
-  const version='0.10.18';
-  const {FilesetResolver,HandLandmarker}=await import(`https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${version}/+esm`);
-  const files=await FilesetResolver.forVisionTasks(`https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${version}/wasm`);
-  const options={baseOptions:{modelAssetPath:'/models/hand_landmarker.task',delegate:'GPU'},runningMode:'VIDEO',numHands:2,minHandDetectionConfidence:.6,minHandPresenceConfidence:.6,minTrackingConfidence:.6};
-  try{tracker=await HandLandmarker.createFromOptions(files,options);}catch{options.baseOptions.delegate='CPU';tracker=await HandLandmarker.createFromOptions(files,options);}
-}
+
 async function startCamera(){
-  if(starting||running)return;starting=true;$('training-camera').disabled=true;$('training-camera').textContent='Preparing camera…';$('start-camera').disabled=true;$('start-camera').textContent='Preparing studio…';
+  if(running||starting)return;starting=true;const epoch=++cameraEpoch;$('start-camera').disabled=true;$('camera-toggle').disabled=true;$('camera-toggle').textContent='Loading…';$('start-camera').textContent='Preparing camera…';
+  let candidate;
   try{
-    if(!window.isSecureContext)throw new Error('Camera access needs HTTPS. Open the secure site address, or use localhost on your computer.');
-    if(!navigator.mediaDevices?.getUserMedia)throw new Error('This browser does not support camera access. Try current Chrome or Edge, or play with the buttons.');
-    await prepareSound();
-    message('Loading hand tracker. Allow camera access when your browser asks.');
-    await loadTracker();
-    stream=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:640},height:{ideal:480},facingMode:'user'},audio:false});
-    video.srcObject=stream;await video.play();running=true;lastFrame=-1;lastDetect=0;hold.reset();leftGate.reset();gateOpen=false;nextAudioBeat=null;rhythmStep=0;
-    $('empty-stage').hidden=true;$('stop-camera').hidden=false;$('stage-badge').textContent='CAMERA LIVE';
-    $('camera-guide').hidden=false;
-    $('stage').classList.add('camera-on');performanceMuted=false;
-    renderLesson();
-    message('Hold LEFT index + thumb out to play. Choose chords with your RIGHT hand. No sweeping needed.');
+    if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia)throw new Error('Camera access needs HTTPS or localhost and a supported browser. Buttons and listening still work.');
+    await prepareSound();if(epoch!==cameraEpoch)return;
+    message('Loading the hand tracker in the background…');
+    candidate=new Worker(new URL('./tracker.worker.mjs',import.meta.url));worker=candidate;
+    await new Promise((resolve,reject)=>{
+      const timer=setTimeout(()=>reject(new Error('The tracker could not load. Check your connection and retry.')),30000);
+      candidate.onmessage=({data})=>{if(data.type==='ready'){clearTimeout(timer);resolve();}else if(data.type==='error'){clearTimeout(timer);reject(new Error(data.message));}};
+      candidate.onerror=()=>{clearTimeout(timer);reject(new Error('The background tracker could not load. Retry in Chrome or Edge.'));};
+      candidate.postMessage({type:'init',model:new URL('/models/hand_landmarker.task',location.href).href});
+    });
+    if(epoch!==cameraEpoch)return;
+    const media=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:1280},height:{ideal:720},frameRate:{ideal:30},facingMode:'user'},audio:false});
+    if(epoch!==cameraEpoch){media.getTracks().forEach(track=>track.stop());return;}
+    stream=media;video.srcObject=stream;await video.play();
+    $('stage').style.setProperty('--camera-aspect',`${video.videoWidth}/${video.videoHeight}`);setCameraFocus(true);
+    if(epoch!==cameraEpoch)return;
+    running=true;lastTracking=performance.now();lastFrame=-1;lastSent=0;frameBusy=false;leftGate.reset();stable.reset();motion.reset();performanceMuted=false;
+    candidate.onmessage=({data})=>{if(epoch!==cameraEpoch)return;frameBusy=false;if(data.type==='result')processHands(data.result,data.time);else if(data.type==='error'){stopCamera();message('Tracking stopped. '+data.message,true);}};
+    candidate.onerror=()=>{if(epoch===cameraEpoch){stopCamera();message('Tracker stopped. Buttons and song playback are still available.',true);}};
+    $('empty-stage').hidden=true;$('audio-stage').hidden=true;$('stop-camera').hidden=false;$('camera-guide').hidden=false;$('stage').classList.add('camera-on');$('camera-state').textContent='CAMERA LIVE';$('camera-toggle').disabled=false;$('camera-toggle').textContent='Camera off';$('stage-badge').textContent='LOCAL HAND TRACKING';
     stream.getVideoTracks()[0].addEventListener('ended',()=>{if(running)stopCamera();});
-    frameId=requestAnimationFrame(tick);
+    message('Camera ready. Left hand plays; right-hand chords are active only when selected in Play controls.');$('stage').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth',block:'start'});frameId=requestAnimationFrame(captureFrame);
   }catch(error){
-    stopCamera();const cameraErrors={NotAllowedError:'Camera access was declined. Allow it in your browser site settings, then try again.',NotFoundError:'No camera found. You can still play using the chord buttons and Space.',NotReadableError:'The camera is busy. Close the Python camera preview or other camera apps and try again.'};
-    message(cameraErrors[error.name]||`Could not start tracking. Check your internet connection and reload the page. ${error.message}`,true);
-  }finally{starting=false;$('training-camera').disabled=false;$('training-camera').textContent='Enable training camera';$('start-camera').disabled=false;$('start-camera').textContent='Enable camera';}
+    if(epoch===cameraEpoch){stopCamera();const errors={NotAllowedError:'Camera permission was declined. You can still listen, strum, and practise with buttons.',NotFoundError:'No camera found. Buttons and song listening are ready.',NotReadableError:'Camera is busy. Close other camera apps and retry.'};message(errors[error.name]||error.message,true);}
+  }finally{if(candidate&&candidate!==worker)candidate.terminate();if(epoch===cameraEpoch||!running){starting=false;$('start-camera').disabled=false;$('start-camera').textContent='Enable camera ↗';}}
 }
 function stopCamera(){
-  running=false;cancelAnimationFrame(frameId);if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}video.srcObject=null;
-  ctx.clearRect(0,0,canvas.width,canvas.height);hold.reset();leftGate.reset();stable.reset();gateOpen=false;observedChord=null;nextAudioBeat=null;
-  guitar.mute();$('stage').classList.remove('camera-on','sounding');$('play-state').textContent='PAUSED';
-  $('empty-stage').hidden=false;$('stop-camera').hidden=true;$('fps').textContent='CAMERA OFF';$('stage-badge').textContent='GESTURE STUDIO';$('tracking-status').textContent='Keyboard & buttons are ready';$('session-status').textContent='Camera paused';
-  $('camera-guide').hidden=true;$('pose-readout').textContent='Show your right palm to select a chord';
-  renderLesson();updateTrainingStatus();
+  cameraEpoch++;running=false;starting=false;cancelAnimationFrame(frameId);worker?.terminate();worker=null;
+  stream?.getTracks().forEach(track=>track.stop());stream=null;video.srcObject=null;frameBusy=false;gateOpen=false;leftGate.reset();stable.reset();motion.reset();observedChord=null;
+  ctx.clearRect(0,0,canvas.width,canvas.height);$('stage').classList.remove('camera-on');$('empty-stage').hidden=lessonActive;$('audio-stage').hidden=!lessonActive;$('stop-camera').hidden=true;$('camera-guide').hidden=true;$('camera-state').textContent='CAMERA OFF';$('camera-toggle').disabled=false;$('camera-toggle').textContent='Enable camera';$('fps').textContent='LOCAL PROCESSING';$('stage-badge').textContent='GESTURE STUDIO';$('tracking-status').textContent='Keyboard and song listening are ready';$('start-camera').disabled=false;$('start-camera').textContent='Enable camera ↗';
+  if(!keyboardPlay&&!demo){transport.stop();guitar.mute();}
 }
-function draw(hand){
-  const w=canvas.width,h=canvas.height;
-  ctx.fillStyle='rgba(195, 199, 195, .8)';
-  for(const p of hand){ctx.beginPath();ctx.arc((1-p.x)*w,p.y*h,2.5,0,Math.PI*2);ctx.fill();}
-}
-function tick(now){
+async function captureFrame(time){
   if(!running)return;
-  // Limit inference to 24 fps and skip duplicate video frames.
-  if(now-lastDetect>=1000/24&&video.readyState>=2&&video.currentTime!==lastFrame){
-    const elapsed=lastDetect?now-lastDetect:0;lastDetect=now;lastFrame=video.currentTime;
-    try{
-      if(canvas.width!==video.videoWidth||canvas.height!==video.videoHeight){canvas.width=video.videoWidth;canvas.height=video.videoHeight;}
-      const result=tracker.detectForVideo(video,now);ctx.clearRect(0,0,canvas.width,canvas.height);
-      let right=null,left=null;
-      for(let i=0;i<result.landmarks.length;i++){
-        const category=result.handedness[i]?.[0];if(!category||category.score<.6)continue;
-        let label=category.categoryName;if(settings.swap)label=label==='Left'?'Right':'Left';
-        const hand=result.landmarks[i];if(label==='Right')right=hand;else left=hand;
-        draw(hand);
-        ctx.fillStyle='#c3c7c3';ctx.font='14px sans-serif';ctx.fillText(label,(1-hand[0].x)*canvas.width,hand[0].y*canvas.height+25);
-      }
-      const aspect=video.videoWidth/video.videoHeight;
-      const pose=right?handPose(right,aspect):null;
-      const readout=pose?`Right: ${pose.count} up · thumb ${pose.thumbOut?'out':'in'}${pose.chord?' · '+pose.chord:''}`:'Show your right palm to select a chord';
-      if($('pose-readout').textContent!==readout)$('pose-readout').textContent=readout;
-      const selected=stable.update(pose?.chord||null,now,!!right);
-      observedChord=selected;
-      if(settings.mode==='gesture'){
-        if(selected&&selected!==chord)selectChord(selected);
-      }
-      const previousLeftReady=leftGate.open;
-      const leftReady=leftGate.update(isPlayPose(left,aspect),now);
-      if(!leftReady)performanceMuted=false;
-      const chordReady=settings.mode==='manual'||selected;
-      const correctTarget=!practice.song||trainingMode==='follow'||chord===practice.target;
-      const nextGate=!!(leftReady&&chordReady&&correctTarget&&!performanceMuted);
-      // Only the play hand commands a mute. Finger transitions keep ringing.
-      if(previousLeftReady&&!leftReady)guitar.mute();
-      gateOpen=nextGate;
-      if(!gateOpen)nextAudioBeat=null;
-      if(hold.update(gateOpen,chord,now,settings.tempo,false))strum(false,true,true);
-      $('play-state').textContent=gateOpen?'PLAYING':performanceMuted?'MUTED':'HOLD LEFT L-SHAPE';
-      $('stage').classList.toggle('gate-open',gateOpen);
-      $('tracking-status').textContent=gateOpen?`Playing ${chord} · ${settings.tempo} BPM · lower LEFT hand to pause`:'LEFT index + thumb out = play · RIGHT fingers = chord';
-      updateTrainingStatus();
-      $('fps').textContent=elapsed?`${Math.round(1000/elapsed)} FPS · ${result.landmarks.length} HAND${result.landmarks.length===1?'':'S'}`:'TRACKING';
-    }catch(error){stopCamera();message(`Tracking stopped: ${error.message}. Buttons and keyboard still work.`,true);return;}
+  if(!frameBusy&&time-lastSent>35&&video.readyState>=2&&video.currentTime!==lastFrame){
+    frameBusy=true;lastFrame=video.currentTime;lastSent=time;const epoch=cameraEpoch;
+    try{const width=Math.min(640,video.videoWidth),height=Math.round(width*video.videoHeight/video.videoWidth),bitmap=await createImageBitmap(video,{resizeWidth:width,resizeHeight:height,resizeQuality:'low'});if(!running||epoch!==cameraEpoch){bitmap.close();return;}worker.postMessage({type:'frame',bitmap,time},[bitmap]);}
+    catch(error){frameBusy=false;stopCamera();message('Camera processing is unavailable. '+error.message,true);return;}
   }
-  frameId=requestAnimationFrame(tick);
+  frameId=requestAnimationFrame(captureFrame);
 }
-$('start-camera').addEventListener('click',startCamera);
-$('stop-camera').addEventListener('click',()=>{stopCamera();message('Camera stopped. You can keep playing with buttons and keyboard.');});
-document.addEventListener('visibilitychange',()=>{if(document.hidden){if(running)stopCamera();guitar.mute();}});
-window.addEventListener('pagehide',()=>{stopCamera();guitar.mute();tracker?.close();});
+function processHands(result,time){
+  if(!running)return;
+  const elapsed=lastTracking?performance.now()-lastTracking:0;lastTracking=performance.now();
+  if(canvas.width!==video.videoWidth||canvas.height!==video.videoHeight){canvas.width=video.videoWidth;canvas.height=video.videoHeight;}
+  ctx.clearRect(0,0,canvas.width,canvas.height);let left=null,right=null;
+  for(let i=0;i<result.landmarks.length;i++){
+    let label=result.handedness[i]?.[0]?.categoryName;if(!label||result.handedness[i][0].score<.55)continue;
+    if(settings.swap)label=label==='Left'?'Right':'Left';const hand=result.landmarks[i];if(label==='Left')left=hand;else right=hand;
+    ctx.fillStyle='rgba(200,209,219,.85)';for(const point of hand){ctx.beginPath();ctx.arc((1-point.x)*canvas.width,point.y*canvas.height,2.4,0,Math.PI*2);ctx.fill();}
+  }
+  const aspect=video.videoWidth/video.videoHeight,pose=right?handPose(right,aspect,response()):null;
+  observedChord=stable.update(pose?.chord||null,time,!!right);
+  $('pose-readout').textContent=pose?`${pose.count} fingers · thumb ${pose.thumbOut?'out':'in'} · ${observedChord||'—'}`:'Show your right palm';
+  if(!demo&&(!lessonActive||$('training-mode').value==='coach')&&settings.mode==='gesture'&&observedChord){
+    const target=lessonActive?songBeatAt(chosenSong,lessonPosition).chord:null;
+    const selected=target&&baseChord(target)===observedChord?target:observedChord;
+    if(chord!==selected)setChord(selected);
+  }
+  const wasLeft=leftGate.open,leftReady=leftGate.update(isPlayPose(left,aspect,response()),time);
+  if(!leftReady)performanceMuted=false;
+  gateOpen=!!leftReady&&(settings.mode==='manual'||(lessonActive&&$('training-mode').value==='follow')||!!observedChord);
+  if(wasLeft&&!leftReady&&!keyboardPlay&&!demo)guitar.mute();
+  if(settings.playMode==='motion'&&!demo&&!keyboardPlay){
+    const stroke=motion.update(left?.[0]?.y??null,time);
+    if(stroke&&(!lessonActive||baseChord(chord)===baseChord(songBeatAt(chosenSong,lessonPosition).chord))){
+      guitar.play(chord,settings.tone,stroke.up,audibleOptions({velocity:stroke.velocity*settings.touch/100}));pulse(chord);message(`${chord} · ${stroke.up?'up':'down'}stroke`);
+      if(lessonActive){const view=songBeatAt(chosenSong,lessonPosition++);renderTraining(view,view.hit+1);if(lessonPosition>=view.total)finishLesson();}
+    }
+  }else if(requestedPlay())ensureTransport();
+  $('tracking-status').textContent=demo?'Listening · automatic accompaniment':performanceMuted?'Paused · release the left pose to re-arm':settings.playMode==='motion'?'Left hand down / up = strum':gateOpen?'Playing · lower left hand to pause':settings.mode==='gesture'&&!observedChord?'Show a right-hand chord, then the left L shape':'Left L shape = play · lower to pause';
+  $('fps').textContent=`${elapsed?Math.min(30,Math.round(1000/elapsed)):'—'} FPS · ${result.landmarks.length} HANDS`;
+}
+$('camera-toggle').addEventListener('click',()=>running?stopCamera():startCamera());
+$('start-camera').addEventListener('click',startCamera);$('stop-camera').addEventListener('click',stopCamera);
+setInterval(()=>{if(running&&performance.now()-lastTracking>450){const hadGate=gateOpen;gateOpen=false;observedChord=null;if(hadGate&&!keyboardPlay&&!demo)guitar.mute();$('tracking-status').textContent='Tracking paused · keep your hands visible';}},100);
+document.addEventListener('visibilitychange',()=>{if(document.hidden){stopPlayback();if(running||starting)stopCamera();}});
+window.addEventListener('pagehide',()=>{stopPlayback();stopCamera();});
+applySettings();chooseSong(SONGS[0]);setChord('C');$('session-status').textContent='Studio ready';$('transport-state').textContent='READY';
 
-function renderLesson(){
-  const active=!!practice.song;
-  $('live-trainer').hidden=!active;
-  $('training-controls').hidden=!active;
-  $('stage').classList.toggle('training-on',active);
-  $('chord-mode').disabled=active;
-  $('training-camera').hidden=running;
-  $('training-camera').disabled=starting;
-  $('training-camera').textContent=starting?'Preparing camera…':'Enable training camera';
-  document.querySelectorAll('.song-choice').forEach(b=>{
-    b.classList.toggle('selected',b.dataset.song===chosenSong.id);
-    b.setAttribute('aria-pressed',String(active&&b.dataset.song===chosenSong.id));
-  });
-  if(!active)return;
-  const target=practice.target,next=chosenSong.chords[(practice.step+1)%chosenSong.chords.length];
-  $('training-title').textContent=chosenSong.title;
-  $('training-position').textContent=`Chord ${practice.step+1} of ${chosenSong.chords.length} · Loop ${practice.loops+1}`;
-  $('training-current').textContent=target;
-  $('training-current-icon').innerHTML=handIcon(target);
-  $('training-shape').textContent=gestureDescription(target);
-  $('training-rhythm').textContent=RHYTHMS[settings.rhythm].pattern;
-  $('training-next').textContent=next;
-  $('training-next-icon').innerHTML=handIcon(next);
-  $('training-count').textContent=`${practice.hits} / ${practice.required} beats played`;
-  $('training-mode').value=trainingMode;
-  $('training-source').href=chosenSong.source;
-  $('training-beats').replaceChildren();
-  for(let i=0;i<practice.required;i++){
-    const beat=document.createElement('span');beat.className='training-beat';
-    beat.classList.toggle('done',i<practice.hits);
-    beat.classList.toggle('next',i===practice.hits);
-    beat.textContent=i+1;$('training-beats').append(beat);
-  }
-  $('camera-lesson').textContent=`SONG · ${target} · ${practice.hits+1}/${practice.required}`;
-  updateTrainingStatus();
-}
-function updateTrainingStatus(){
-  if(!practice.song)return;
-  let status;
-  if(!running)status=`Enable the camera to train, or select ${practice.target} and press Space.`;
-  else if(performanceMuted)status='Muted. Lower your left hand, then hold the play pose again.';
-  else if(trainingMode==='coach'&&observedChord!==practice.target)status=`Make ${practice.target} with your RIGHT hand. Take your time.`;
-  else if(!gateOpen)status=`${practice.target} is ready. Hold LEFT index + thumb out to play.`;
-  else status=`Good! Keep holding · ${practice.required-practice.hits} more beat${practice.required-practice.hits===1?'':'s'} on ${practice.target}.`;
-  if($('training-status').textContent!==status)$('training-status').textContent=status;
-  $('training-detected').textContent=`Your chord: ${running&&trainingMode==='coach'?(observedChord||'—'):chord}`;
-  $('live-trainer').classList.toggle('correct',trainingMode==='follow'||(running?observedChord:chord)===practice.target);
-}
-function stopLesson(){
-  practice.stop();hold.reset();
-  if(previousMode!==null){settings.mode=previousMode;previousMode=null;applySettings();}
-  stable.reset();renderLesson();$('camera-lesson').textContent='LEFT INDEX + THUMB · HOLD TO PLAY';
-}
-function beginLesson(song){
-  if(previousMode===null)previousMode=settings.mode;
-  chosenSong=song;practice.start(song);stable.reset();hold.reset();
-  settings.mode=trainingMode==='coach'?'gesture':'manual';
-  settings.tempo=song.tempo;settings.rhythm=song.rhythm||'down';rhythmStep=0;nextAudioBeat=null;applySettings();
-  if(trainingMode==='follow')selectChord(practice.target);
-  renderLesson();
-  $('stage').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'center'});
-  message(`Live training: ${song.title}. Match the right-hand icon and hold your left play pose.`);
-  if(!running&&!starting)startCamera();
-}
-for(const song of SONGS){
-  const b=document.createElement('button');b.className='song-choice';b.dataset.song=song.id;
-  b.innerHTML=`<strong>${song.title}</strong><small>${song.artist}</small>`;
-  b.addEventListener('click',()=>beginLesson(song));$('song-list').append(b);
-}
-$('training-exit').addEventListener('click',()=>{stopLesson();message('Live training ended. Free play is ready.');});
-$('training-restart').addEventListener('click',()=>beginLesson(chosenSong));
-$('training-camera').addEventListener('click',startCamera);
-$('training-mode').addEventListener('change',()=>{
-  trainingMode=$('training-mode').value;
-  settings.mode=trainingMode==='coach'?'gesture':'manual';stable.reset();hold.reset();
-  if(trainingMode==='follow')selectChord(practice.target);
-  applySettings();renderLesson();
-});
-renderLesson();
-$('left-play-icon').innerHTML=playHandIcon();
-$('camera-left-icon').innerHTML=playHandIcon();
-applySettings();selectChord('C');
-
-// A real output waveform: no microphone access or simulated audio levels.
-const wave=$('music-wave'),waveContext=wave.getContext('2d');
-function animateWave(){
-  const width=Math.round(wave.clientWidth*devicePixelRatio),height=Math.round(wave.clientHeight*devicePixelRatio);
-  if(wave.width!==width||wave.height!==height){wave.width=width;wave.height=height;}
-  const w=wave.width,h=wave.height;waveContext.clearRect(0,0,w,h);
-  if(guitar.analyser)guitar.analyser.getByteTimeDomainData(guitar.waveData);
-  const data=guitar.waveData,color=getComputedStyle(document.documentElement).getPropertyValue('--chord-color').trim()||'#d7f989';
-  waveContext.strokeStyle=color;waveContext.lineWidth=2*devicePixelRatio;
-  waveContext.shadowColor=color;waveContext.shadowBlur=12*devicePixelRatio;
-  waveContext.beginPath();
-  for(let i=0;i<256;i++){
-    const x=i/255*w,amplitude=data?Math.max(-.9,Math.min(.9,(data[i]/128-1)*6)):0;
-    const y=h/2+amplitude*h*.42*Math.sin(Math.PI*i/255);
-    if(i===0)waveContext.moveTo(x,y);else waveContext.lineTo(x,y);
-  }
-  waveContext.stroke();requestAnimationFrame(animateWave);
+// Real audio signal only: this meter does not access a microphone.
+const wave=$('music-wave'),waveContext=wave.getContext('2d');let lastMeter=0;
+function animateWave(time){
+  const dpr=Math.min(2,devicePixelRatio||1),w=Math.round(wave.clientWidth*dpr),h=Math.round(wave.clientHeight*dpr);
+  if(wave.width!==w||wave.height!==h){wave.width=w;wave.height=h;}waveContext.clearRect(0,0,w,h);
+  let rms=0;
+  if(guitar.analyser){guitar.analyser.getByteTimeDomainData(guitar.waveData);for(const v of guitar.waveData)rms+=(v/128-1)**2;rms=Math.sqrt(rms/guitar.waveData.length);}
+  waveContext.strokeStyle=getComputedStyle(document.documentElement).getPropertyValue('--chord-color').trim();waveContext.lineWidth=1.5*dpr;waveContext.beginPath();
+  for(let i=0;i<256;i++){const value=guitar.waveData?(guitar.waveData[i]/128-1):0,x=i/255*w,y=h/2+Math.max(-.95,Math.min(.95,value*4))*h*.45;if(i===0)waveContext.moveTo(x,y);else waveContext.lineTo(x,y);}waveContext.stroke();
+  if(time-lastMeter>100){lastMeter=time;$('audio-meter').value=Math.min(1,rms*5);$('signal-status').textContent=rms>.001?'Signal '+Math.round(20*Math.log10(rms))+' dB':settings.volume===0?'Volume zero':'No signal';}
+  requestAnimationFrame(animateWave);
 }
 requestAnimationFrame(animateWave);

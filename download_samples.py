@@ -1,4 +1,4 @@
-"""Download only the CC0 guitar notes used by Air Guitar's chord voicings."""
+"""Download the native CC0 guitar range for chords and the playable fretboard."""
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import hashlib
@@ -7,7 +7,7 @@ from urllib.request import urlopen
 
 ROOT = Path(__file__).resolve().parent / 'web' / 'samples'
 SOURCE = 'https://raw.githubusercontent.com/designerzen/Open-GeneralMIDI-SoundFont/main/OpenGM24'
-NOTES = (40, 41, 43, 45, 47, 48, 50, 52, 53, 55, 57, 59, 60, 61, 62, 64, 65, 66, 67)
+NOTES = tuple(range(40, 85))
 INSTRUMENTS = {'steel': 'acoustic_guitar_steel-mp3', 'nylon': 'acoustic_guitar_nylon-mp3'}
 
 

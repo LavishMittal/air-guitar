@@ -1,10 +1,10 @@
 {
   "name": "air-guitar-studio",
-  "version": "2.0.0-beta.1",
+  "version": "2.0.0-beta.2",
   "private": true,
   "scripts": {
     "build": "node build_static.mjs",
-    "test": "node test_web.mjs && node test_transport.mjs",
+    "test": "node test_web.mjs && node test_transport.mjs && node test_rhythm_controls.mjs",
     "test:deploy": "node test_deploy.mjs"
   }
 }

@@ -114,3 +114,19 @@ export class PoseGate {
     return this.open;
   }
 }
+
+// A deliberate right fist followed by a chord shape is a rhythm command.
+// Short transitions, tracking gaps and releasing the left play pose cancel it.
+export class RhythmGesture {
+  constructor({minimum=300,automatic=1200}={}){this.minimum=minimum;this.automatic=automatic;this.reset();}
+  reset(){this.started=null;this.previous=null;}
+  update(closed,released,time,enabled=true){
+    if(!enabled||(!closed&&!released)||!Number.isFinite(time)){this.reset();return null;}
+    if(this.previous!==null&&(time<=this.previous||time-this.previous>250))this.reset();
+    this.previous=time;
+    if(closed){if(this.started===null)this.started=time;return null;}
+    if(this.started===null)return null;
+    const duration=time-this.started;this.started=null;
+    return duration>=this.automatic?'auto':duration>=this.minimum?'next':null;
+  }
+}

@@ -1,4 +1,4 @@
-import {rhythmEvents} from './music.mjs';
+import {rhythmEvents,RHYTHMS} from './music.mjs';
 // Guitar accompaniment excerpts. Shape names stay easy; recordingShift sets pitch.
 function song(spec,phrases){
   const chords=[],beats=[],sections=[],styles=[];
@@ -76,6 +76,23 @@ export function songEventsAt(song,position,override,transpose=0){
     if(view.hit===0&&!events.some(event=>event.offset===offset))events.unshift({offset,up:false,velocity:.85});
     return events.map(event=>({...event,chord:view.chord}));
   });
+}
+
+// Song sections supply the default pattern. Overrides enter on a bar boundary.
+export class SongRhythmControl {
+  constructor(){this.reset();}
+  reset(){this.override=null;this.pending=null;}
+  get automatic(){return this.override===null;}
+  request(pattern,playing=false){
+    if(pattern!=='auto'&&!RHYTHMS[pattern])return false;
+    if(playing)this.pending=pattern;else this.apply(pattern);
+    return true;
+  }
+  apply(pattern){this.override=pattern==='auto'?null:pattern;this.pending=null;}
+  atBeat(beat,automaticPattern){
+    if(this.pending!==null&&beat%4===0)this.apply(this.pending);
+    return this.override||automaticPattern;
+  }
 }
 export class SongPractice {
   constructor(){this.stop();}

@@ -4,7 +4,7 @@ Play a virtual acoustic guitar with your hands, right in your browser. Choose
 chords with your right hand, hold the rhythm with your left, and learn through
 guided song practice. Buttons and keyboard controls also work without a camera.
 
-**Status:** v2.0 beta — playback and control redesign; this update requires a new deployment.
+**Status:** v2.0 beta — playable browser guitar with recorded audio and hand controls.
 
 ![Air Guitar Studio with its cold-blue studio theme](docs/images/studio.jpg)
 
@@ -112,6 +112,22 @@ Clicking a chord switches to manual control, so tracking cannot overwrite it.
 Manual strums and note buttons work with the camera on or off. The L shape controls
 automatic rhythm; it does not block explicit button presses. Lower and reform the
 pose after Stop to resume camera playback.
+
+**Hands-only rhythm changes:** keep the existing left thumb-and-index L shape
+and select **Right-hand gestures** with **Easy · hold left L shape**. After a
+chord is recognized, close the right hand into a fist for 0.3–1.2 seconds, then
+return to a chord shape to request the next rhythm. Hold the fist for at least
+1.2 seconds before returning to restore **Automatic song rhythm**. One release
+produces one command. The recognized chord is held through the fist gesture;
+normal open-finger chord shapes retain their existing mappings. Tracking loss
+or releasing the left play pose cancels the command.
+
+Rhythm changes enter at the next four-pulse bar boundary during playback.
+While paused, they apply immediately. The rhythm status shows the current or
+queued pattern. Selecting a song or starting practice restores automatic rhythm;
+the pattern follows the song's intro, verse and chorus as the lesson advances.
+The checkbox and rhythm menu provide equivalent on-screen controls. Song Coach
+mode keeps chord selection with the player; Follow chooses chords automatically.
 
 Optional **Expressive** mode uses a left-hand downward/upward motion for strokes;
 motion speed controls strength. Hold mode preserves stationary L-shape playing.

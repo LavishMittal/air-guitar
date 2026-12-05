@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><title>Guitar audio quality check</title><style>body{font:15px system-ui;background:#101824;color:#e7f1ff;padding:30px}button{padding:12px}pre{white-space:pre-wrap;line-height:1.8}</style><h1>Recorded guitar rendering check</h1><p>Renders production audio offline. This checks non-silent output, headroom, different chord waveforms, and complete accompaniment timelines.</p><button id="run">Run audio check</button><pre id="results">Ready</pre><script type="module">
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Guitar audio quality check</title><style>body{font:15px system-ui;background:#101824;color:#e7f1ff;padding:30px}button{padding:12px}pre{white-space:pre-wrap;line-height:1.8}</style><h1>Recorded guitar rendering check</h1><p>Renders production audio offline. This checks non-silent output, headroom, different chord waveforms, and complete exercise timelines.</p><button id="run">Run audio check</button><pre id="results">Ready</pre><script type="module">
 import {GuitarEngine,rhythmEvents} from './music.mjs';
 import {SONGS,songEventsAt} from './songs.mjs';
 const out=document.getElementById('results'),button=document.getElementById('run');
@@ -14,21 +14,21 @@ button.onclick=async()=>{
   for(let i=0;i<4;i++){const m=measure(data,.05+i*1.2,.65+i*1.2);if(m.rms<.001||m.peak>=.99)throw new Error('Chord output silent or clipped: '+i);metrics.push(['C','Am','F','G'][i]+': RMS '+m.rms.toFixed(4)+' / peak '+m.peak.toFixed(3));}
   let diff=0;for(let i=0;i<rate*.6;i++)diff+=(data[Math.floor(.05*rate)+i]-data[Math.floor(1.25*rate)+i])**2;
   if(diff/(rate*.6)<.0001)throw new Error('C and Am waveforms are indistinguishable');
-  out.textContent='Chord checks passed\n'+metrics.join('\n')+'\n\nRendering every song…';
+  out.textContent='Chord checks passed\n'+metrics.join('\n')+'\n\nRendering every exercise…';
   for(const song of SONGS){
    const duration=song.totalBeats*60/song.tempo+3,ctx=new OfflineAudioContext(1,Math.ceil(duration*rate),rate),voice=new GuitarEngine({context:ctx});
    await voice.init();voice.samples=engine.samples;voice.readyBanks.add('steel');voice.setVolume(.7);voice.setAmbience(.12);
    for(let beat=0;beat<song.totalBeats;beat++){
     const seconds=60/song.tempo;
-    for(const event of songEventsAt(song,beat,undefined,song.recordingShift))voice.play(event.chord,'warm',event.up,{when:.05+(beat+event.offset)*seconds,strings:event.strings,transpose:song.recordingShift,velocity:.75*event.velocity});
+    for(const event of songEventsAt(song,beat,undefined,0))voice.play(event.chord,'warm',event.up,{when:.05+(beat+event.offset)*seconds,strings:event.strings,transpose:0,velocity:.75*event.velocity});
    }
    const audio=await ctx.startRendering(),samples=audio.getChannelData(0);let peak=0;
-   for(const value of samples){if(!Number.isFinite(value))throw new Error('Invalid song audio');peak=Math.max(peak,Math.abs(value));}
+   for(const value of samples){if(!Number.isFinite(value))throw new Error('Invalid exercise audio');peak=Math.max(peak,Math.abs(value));}
    if(peak<.005||peak>=.99)throw new Error(song.title+': silent or clipped');
-   for(let beat=0;beat<song.totalBeats;beat++)for(const event of songEventsAt(song,beat,undefined,song.recordingShift)){const start=.05+(beat+event.offset)*60/song.tempo;if(measure(samples,start,start+.15).rms<.0003)throw new Error(song.title+': silent attack '+beat+'+'+event.offset);}
-   out.textContent+='\n'+song.title+': '+song.recordingKey+' / '+song.totalBeats+' beats / peak '+peak.toFixed(3)+' / every scheduled attack audible';
+   for(let beat=0;beat<song.totalBeats;beat++)for(const event of songEventsAt(song,beat,undefined,0)){const start=.05+(beat+event.offset)*60/song.tempo;if(measure(samples,start,start+.15).rms<.0003)throw new Error(song.title+': silent attack '+beat+'+'+event.offset);}
+   out.textContent+='\n'+song.title+': '+song.key+' / '+song.totalBeats+' beats / peak '+peak.toFixed(3)+' / every scheduled attack audible';
   }
-  out.textContent+='\n\nPASS — all seven recording-key accompaniments render finite, non-silent, unclipped audio. Signal checks do not prove resemblance to a vocal melody or synchronization with a recording.';
+  out.textContent+='\n\nPASS — all four generic exercises render finite, non-silent, unclipped audio. Signal checks do not prove resemblance to a vocal melody or synchronization with a recording.';
  }catch(error){out.textContent='FAIL — '+error.message;}finally{button.disabled=false;}
 };
 </script></html>

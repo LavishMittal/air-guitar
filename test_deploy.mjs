@@ -19,6 +19,7 @@ try{
   assert.deepEqual(await readFile(join(fixture,'dist/models/hand_landmarker.task')),model);
   await access(join(fixture,'dist/index.html'));
   await access(join(fixture,'dist/transport.mjs'));
+  await access(join(fixture,'dist/references.mjs'));
   await access(join(fixture,'dist/tracker.worker.mjs'));
   await assert.rejects(access(join(fixture,'dist/audio-quality.html')));
   await access(join(fixture,'dist/samples/steel/LICENSE.txt'));

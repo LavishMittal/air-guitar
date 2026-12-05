@@ -6,7 +6,7 @@ import shutil
 
 ROOT = Path(__file__).resolve().parent
 OUTPUT = ROOT / 'dist'
-ASSETS = ['index.html', 'style.css', 'app.mjs', 'music.mjs', 'gestures.mjs', 'hand-icons.mjs', 'songs.mjs', 'transport.mjs', 'tracker.worker.mjs']
+ASSETS = ['index.html', 'style.css', 'app.mjs', 'music.mjs', 'gestures.mjs', 'hand-icons.mjs', 'songs.mjs', 'references.mjs', 'transport.mjs', 'tracker.worker.mjs']
 
 
 def build():

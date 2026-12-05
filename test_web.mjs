@@ -79,10 +79,8 @@ assert(!hold.update(true,'Dm',2000,80),'camera gap must not cause an immediate n
 const guided=new HoldPlayer();
 for(let t=0;t<=200;t+=40)guided.update(true,'C',t,80,false);
 assert(!guided.update(true,'G',240,80,false),'guide chord changes must wait for the next beat');
-assert.equal(SONGS.length,7);
-const tayHai=SONGS.find(song=>song.id==='tay-hai');
-assert(tayHai);
-assert.deepEqual(tayHai.chords.slice(0,4),['C','Em','F','G']);
+assert.equal(SONGS.length,4);
+assert.deepEqual(SONGS.find(song=>song.id==='first-changes').chords.slice(0,4),['C','G','Am','F']);
 for(const song of SONGS){
   assert.equal(song.chords.length,song.beats.length);
   assert(song.chords.every(name=>CHORDS[name]));
@@ -92,7 +90,7 @@ for(const song of SONGS){
   assert.equal(lesson.loops,1);assert.equal(lesson.step,0);assert.equal(lesson.hits,0);
   lesson.stop();assert.equal(lesson.target,null);
 }
-console.log('Passed Dm regression, left index-only gate, held beats, chord changes, dropout safety, and all seven song guides.');
+console.log('Passed Dm regression, left index-only gate, held beats, chord changes, dropout safety, and all four chord exercises.');
 
 const {ChordLatch,PoseGate}=await import('./web/gestures.mjs');
 const latch=new ChordLatch();

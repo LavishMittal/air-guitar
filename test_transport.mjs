@@ -22,23 +22,20 @@ assert.equal(events.length,before+1,'A long delay must not burst missed beats.')
 assert.ok(events.at(-1).when>=now);
 transport.stop();assert.equal(callback,null);
 
-const tum=SONGS.find(song=>song.id==='tum-hi-ho');
-assert.deepEqual(tum.chords.slice(0,5),['Am','Dm','G','Em','F']);
-assert.deepEqual(tum.beats.slice(0,5),[4,4,4,2,2]);
-assert.equal(songBeatAt(tum,12).chord,'Em');assert.equal(songBeatAt(tum,14).chord,'F');
-assert.equal(songBeatAt(tum,15).hit,1);assert.equal(songBeatAt(tum,16).section,'Held introduction');
-assert.equal(songBeatAt(tum,0).rhythm,'fingerpick');assert.equal(songBeatAt(tum,60).rhythm,'sustain');
-assert.equal(tum.totalBeats,92);assert.equal(tum.tempo,87);assert.equal(tum.recordingShift,-4);
-assert.equal(songBeatAt(tum,54).required,6,'The verse must hold F through the extra bar.');
-assert.equal(songBeatAt(tum,73).chord,'Em');assert.equal(songBeatAt(tum,73.5).chord,'F');
-assert.deepEqual(songSlicesAt(tum,73).map(s=>[s.offset,s.view.chord]),[[0,'Em'],[.5,'F']]);
-assert.deepEqual(songEventsAt(tum,73).map(e=>[e.offset,e.chord]),[[.5,'F']],'Chorus change must sound on the eighth note.');
-assert.deepEqual(songEventsAt(tum,0,undefined,-4)[0].strings,[0],'Revoiced Fm must pick its low F bass, not the old Am string.');
-assert.equal(songEventsAt(tum,61).length,0,'Held chords must ring rather than retrigger every beat.');
+// A synthetic fixture keeps fractional timing and sustain covered without
+// presenting an unverified commercial-song arrangement to visitors.
+const phrasing={chords:['Am','Em','F','Am'],beats:[4,1.5,2.5,4],styles:['fingerpick','sustain','sustain','sustain'],sections:['Picking','Hold','Change','Resolve'],rhythm:'fingerpick'};
+assert.equal(songBeatAt(phrasing,4).chord,'Em');
+assert.equal(songBeatAt(phrasing,5.5).chord,'F');
+assert.equal(songBeatAt(phrasing,7).required,2.5);
+assert.deepEqual(songSlicesAt(phrasing,5).map(s=>[s.offset,s.view.chord]),[[0,'Em'],[.5,'F']]);
+assert.deepEqual(songEventsAt(phrasing,5).map(e=>[e.offset,e.chord]),[[.5,'F']],'A held-chord change must sound on the eighth note.');
+assert.deepEqual(songEventsAt(phrasing,0,undefined,-4)[0].strings,[0],'Revoiced Fm must pick its low F bass.');
+assert.equal(songEventsAt(phrasing,6).length,0,'Held chords must ring rather than retrigger every beat.');
 assert.deepEqual(['Am','Dm','G','Em','F'].map(c=>soundingChord(c,-4)),['Fm','B♭m','E♭','Cm','D♭']);
 for(const name of ['Am','Dm','G','Em','F']){
   const {frets,shift}=voicingFor(name,-4),notes=frets.flatMap((f,i)=>f<0?[]:[f+TUNING[i]+shift]);
-  assert.ok(notes.every(n=>n>=40),'Recording pitch must use real guitar range.');
+  assert.ok(notes.every(n=>n>=40),'Transposition must use real guitar range.');
   assert.deepEqual(notes,CHORDS[soundingChord(name,-4)]);
 }
 const fastLatch=new ChordLatch(65),fastGate=new PoseGate(45,140);
@@ -48,7 +45,8 @@ assert.equal(fastGate.update(true,0),false);assert.equal(fastGate.update(true,50
 assert.equal(fastGate.update(false,80),true);assert.equal(fastGate.update(false,230),false);
 for(const song of SONGS){
   assert.equal(song.totalBeats%4,0);
-  assert.equal(soundingChord(song.key,song.recordingShift),song.recordingKey);
+  assert.ok(CHORDS[song.key]);
+  assert.equal(song.recordingKey,undefined,'Generic exercises must not claim recording metadata.');
   for(let beat=0;beat<song.totalBeats;beat++){
     const view=songBeatAt(song,beat);assert.ok(CHORDS[view.chord]);assert.ok(view.hit<view.required);
     for(const event of songEventsAt(song,beat)){assert.ok(CHORDS[event.chord]);assert.ok(event.offset>=0&&event.offset<1);}
@@ -68,4 +66,4 @@ assert.equal(guitar.sample(64,'warm').rate,1);
 assert.equal(guitar.sample(76,'warm').buffer.id,'G4');
 assert.equal(guitar.sample(76,'warm').rate,2**(9/12),'Fretboard notes must keep their requested pitch.');
 assert.notDeepEqual(CHORDS.C,CHORDS.Am);assert.notDeepEqual(CHORDS.F,CHORDS.G);
-console.log('Passed independent audio-clock timing, pause/stall safety, Tum Hi Ho phrasing, all song timelines, expressive strokes, and pitched fretboard samples.');
+console.log('Passed independent audio-clock timing, pause/stall safety, fractional phrasing, all exercise timelines, expressive strokes, and pitched fretboard samples.');

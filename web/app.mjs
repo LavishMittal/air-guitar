@@ -2,9 +2,11 @@ import {CHORDS,FRETS,TUNING,RHYTHMS,noteName,rhythmEvents,soundingChord,voicingF
 import {ChordLatch,PoseGate,RhythmGesture,handPose,isPlayPose} from './gestures.mjs';
 import {handIcon,gestureDescription,GESTURES,playHandIcon} from './hand-icons.mjs';
 import {SONGS,songBeatAt,songSlicesAt,songEventsAt,SongRhythmControl} from './songs.mjs';
+import {mountReferencePlayer} from './references.mjs';
 import {AudioTransport,StrumMotion} from './transport.mjs';
 
 const $=id=>document.getElementById(id),guitar=new GuitarEngine();
+const referencePlayer=mountReferencePlayer(document,{beforeLoad:()=>{exitPractice();message('Official recording loaded separately. Play your own guitar part; chord cues do not follow the recording.');}});
 const defaults={volume:70,reverb:12,touch:75,tempo:80,tone:'warm',rhythm:'ballad',mode:'manual',playMode:'hold',transpose:0,sensitivity:'responsive',swap:false,metronome:false,palmMute:false,controlsVersion:3};
 let settings={...defaults};
 try{
@@ -59,7 +61,7 @@ function updateRhythmUI(){
   $('rhythm').value=pending&&pending!=='auto'?pending:settings.rhythm;
   $('rhythm-pattern').textContent=RHYTHMS[settings.rhythm].pattern;
   const view=currentRhythmView(),name=RHYTHMS[settings.rhythm].label;
-  const status=pending!==null?`Next bar: ${pending==='auto'?'automatic song rhythm':RHYTHMS[pending].label}`:rhythmControl.automatic?`Auto · ${chosenSong.title} · ${lessonActive?view.section:'start practice for section changes'}`:'Custom rhythm · hold right fist 1.2 seconds, then release to restore Auto';
+  const status=pending!==null?`Next bar: ${pending==='auto'?'automatic exercise rhythm':RHYTHMS[pending].label}`:rhythmControl.automatic?`Auto · ${chosenSong.title} · ${lessonActive?view.section:'start practice for section changes'}`:'Custom rhythm · hold right fist 1.2 seconds, then release to restore Auto';
   $('rhythm-status').textContent=status;
   $('live-rhythm').hidden=!(running||lessonActive);
   $('live-rhythm').textContent=`${name} · ${status}${running&&settings.mode==='gesture'&&settings.playMode==='hold'?' · Right fist + release: next pattern':''}`;
@@ -73,7 +75,7 @@ function requestRhythm(choice){
   if(!rhythmControl.request(choice,playing))return;
   if(!playing)settings.rhythm=rhythmControl.atBeat(0,currentRhythmView().rhythm);
   updateRhythmUI();save();
-  message(`${playing?'Next bar':'Rhythm selected'}: ${choice==='auto'?'automatic song rhythm':RHYTHMS[choice].label}. Your chord stays selected.`);
+  message(`${playing?'Next bar':'Rhythm selected'}: ${choice==='auto'?'automatic exercise rhythm':RHYTHMS[choice].label}. Your chord stays selected.`);
 }
 function setChord(name){
   if(!CHORDS[name])return;chord=name;
@@ -177,12 +179,12 @@ function renderPlayButton(){$('play-rhythm').textContent=demo?'Ⅱ Pause demo':k
 function stopPlayback(mute=true){
   audioEpoch++;checkingSound=false;clearVisuals();transport.stop();keyboardPlay=false;demo=false;finishing=false;performanceMuted=true;needsAttack=true;
   if(mute)guitar.mute();$('transport-state').textContent='PAUSED';$('session-status').textContent='Studio paused';
-  document.querySelectorAll('#beat-lights i').forEach(node=>node.classList.remove('active'));renderPlayButton();$('listen-song').textContent='▶ Listen to accompaniment';
+  document.querySelectorAll('#beat-lights i').forEach(node=>node.classList.remove('active'));renderPlayButton();$('listen-song').textContent='▶ Hear exercise';
 }
 function finishLesson(){
   stopPlayback(false);lessonPosition=chosenSong.totalBeats;
   $('training-status').textContent='Phrase complete. Listen again or practise it at your own pace.';
-  message('Accompaniment complete. The last chord is allowed to ring.');
+  message('Exercise complete. The last chord is allowed to ring.');
 }
 function renderTraining(view=songBeatAt(chosenSong,Math.min(lessonPosition,chosenSong.totalBeats-1)),completed=view.hit){
   shownBeat=view;$('live-trainer').hidden=!lessonActive;$('audio-stage').hidden=!lessonActive||running;$('empty-stage').hidden=lessonActive||running;$('stage').classList.toggle('training-on',lessonActive);
@@ -194,24 +196,24 @@ function renderTraining(view=songBeatAt(chosenSong,Math.min(lessonPosition,chose
   document.querySelectorAll('.song-step').forEach((node,i)=>node.classList.toggle('active',i===view.step));
 }
 function chooseSong(song){
-  stopPlayback();lessonActive=false;lessonPosition=0;chosenSong=song;shownBeat=null;rhythmControl.reset();rhythmGesture.reset();settings.rhythm=song.rhythm;applySettings();
+  referencePlayer.stop();stopPlayback();lessonActive=false;lessonPosition=0;chosenSong=song;shownBeat=null;rhythmControl.reset();rhythmGesture.reset();settings.rhythm=song.rhythm;applySettings();
   $('live-trainer').hidden=true;$('stage').classList.remove('training-on');$('training-exit').hidden=true;
   document.querySelectorAll('.song-choice').forEach(node=>{const selected=node.dataset.song===song.id;node.classList.toggle('selected',selected);node.setAttribute('aria-pressed',String(selected));});
   $('song-title').textContent=song.title;$('audio-stage-title').textContent=song.title;$('quick-listen').textContent='Listen to '+song.title;$('audio-stage').hidden=true;$('empty-stage').hidden=running;$('song-artist').textContent=song.artist;$('song-section').textContent=song.section;
-  $('song-key').textContent=`${song.recordingKey} recording · ${song.key} shapes`;$('song-tip').textContent=song.tip;$('song-note').textContent=song.note;renderSongPitch();
-  $('training-source').href=song.source;$('training-status').textContent='Listen without the camera, then choose a practice mode.';
+  $('song-key').textContent=`${song.key} shapes · exercise`;$('song-tip').textContent=song.tip;$('song-note').textContent=song.note;renderSongPitch();
+  $('training-source').hidden=!song.source;if(song.source)$('training-source').href=song.source;$('training-status').textContent='Listen without the camera, then choose a practice mode.';
   $('song-timeline').replaceChildren();song.chords.forEach((name,i)=>{const node=document.createElement('div');node.className='song-step';node.innerHTML=`<strong>${name}</strong><small>${song.beats[i]} beats</small>`;node.title=song.sections[i];$('song-timeline').append(node);});
 }
 function renderSongPitch(live=false){
-  const shift=live?settings.transpose:$('song-pitch').value==='recording'?chosenSong.recordingShift:0,tempo=live?settings.tempo:Math.max(40,Math.round(chosenSong.tempo*Number($('song-speed').value)*2)/2);
+  const shift=live?settings.transpose:Number($('song-pitch').value),tempo=live?settings.tempo:Math.max(40,Math.round(chosenSong.tempo*Number($('song-speed').value)*2)/2);
   $('song-playback-info').textContent=`Sounds ${soundingChord(chosenSong.key,shift)} · ${Number(tempo.toFixed(1))} BPM · ${chosenSong.key} gestures`;
 }
 function applySongPitch(){
-  settings.transpose=$('song-pitch').value==='recording'?chosenSong.recordingShift:0;
+  settings.transpose=Number($('song-pitch').value);
   settings.tempo=Math.max(40,Math.round(chosenSong.tempo*Number($('song-speed').value)*2)/2);renderSongPitch();
 }
 async function startLesson(listen=false){
-  stopPlayback();lessonPosition=0;lessonActive=true;shownBeat=null;performanceMuted=false;rhythmControl.reset();rhythmGesture.reset();applySongPitch();settings.rhythm=chosenSong.rhythm;settings.palmMute=false;applySettings();setChord(chosenSong.chords[0]);
+  referencePlayer.stop();stopPlayback();lessonPosition=0;lessonActive=true;shownBeat=null;performanceMuted=false;rhythmControl.reset();rhythmGesture.reset();applySongPitch();settings.rhythm=chosenSong.rhythm;settings.palmMute=false;applySettings();setChord(chosenSong.chords[0]);
   $('training-exit').hidden=false;renderTraining();
   if(!listen){
     if($('training-mode').value==='follow')setChord(chosenSong.chords[0]);
@@ -220,8 +222,8 @@ async function startLesson(listen=false){
     $('stage').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth',block:'center'});return;
   }
   const epoch=audioEpoch;
-  try{await prepareSound();if(epoch!==audioEpoch)return;demo=true;finishing=false;performanceMuted=false;ensureTransport();renderPlayButton();$('listen-song').textContent='Ⅱ Pause accompaniment';
-    message('Listen mode: the app plays the accompaniment. No hand pose is required.');
+  try{await prepareSound();if(epoch!==audioEpoch)return;demo=true;finishing=false;performanceMuted=false;ensureTransport();renderPlayButton();$('listen-song').textContent='Ⅱ Pause exercise';
+    message('Exercise demo: the app plays these chords automatically. This is not a song recording.');
     $('stage').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth',block:'center'});
   }catch{}
 }
@@ -264,18 +266,19 @@ for(let string=5;string>=0;string--){
 }
 function noteFlash(node,midi){node.classList.add('picked');setTimeout(()=>node.classList.remove('picked'),250);count++;$('strum-count').textContent=count+' plays';message(`Picked ${noteName(midi)} · string ${node.dataset.string||'voice'}`);}
 for(const song of SONGS){
-  const node=document.createElement('button');node.className='song-choice';node.dataset.song=song.id;node.innerHTML=`<strong>${song.title}</strong><small>${song.artist}</small><span><span>${song.recordingKey} / ${song.tempo} BPM</span><span>${song.totalBeats/4} BARS ↗</span></span>`;
+  const node=document.createElement('button');node.className='song-choice';node.dataset.song=song.id;node.innerHTML=`<strong>${song.title}</strong><small>${song.artist}</small><span><span>${song.key} / ${song.tempo} BPM</span><span>${song.totalBeats/4} BARS ↗</span></span>`;
   node.addEventListener('click',()=>chooseSong(song));$('song-list').append(node);
 }
-$('song-count').textContent=SONGS.length+' ACCOMPANIMENT STUDIES';
+$('song-count').textContent=SONGS.length+' CHORD EXERCISES';
 $('quick-listen').addEventListener('click',()=>startLesson(true));
 $('listen-song').addEventListener('click',()=>demo?stopPlayback():startLesson(true));$('practise-song').addEventListener('click',()=>startLesson(false));
 $('training-restart').addEventListener('click',()=>startLesson(demo));
 for(const key of ['song-pitch','song-speed'])$(key).addEventListener('change',()=>{renderSongPitch();if(lessonActive)startLesson(demo);});
-$('training-exit').addEventListener('click',()=>{stopPlayback();lessonActive=false;$('audio-stage').hidden=true;$('empty-stage').hidden=running;$('live-trainer').hidden=true;$('stage').classList.remove('training-on');$('training-exit').hidden=true;message('Free play. Choose a chord and strum.');});
+function exitPractice(){stopPlayback();lessonActive=false;shownBeat=null;updateRhythmUI();$('training-status').textContent='Exercise inactive. Choose Practise this exercise to begin.';$('audio-stage').hidden=true;$('empty-stage').hidden=running;$('live-trainer').hidden=true;$('stage').classList.remove('training-on');$('training-exit').hidden=true;message('Free play. Choose a chord and strum.');}
+$('training-exit').addEventListener('click',exitPractice);
 $('training-mode').addEventListener('change',()=>{if(demo)stopPlayback();if(lessonActive){renderTraining();message($('training-mode').value==='follow'?'Automatic chord changes enabled.':'Coach enabled. Match the displayed chord using buttons or gestures.');}});
 $('play-rhythm').addEventListener('click',toggleRhythm);$('strum').addEventListener('click',()=>manualStrum());$('upstroke').addEventListener('click',()=>manualStrum(true));
-$('mute').addEventListener('click',()=>{stopPlayback();message('Stopped. Press Play rhythm, strum, or release and form your play pose to resume.');});
+$('mute').addEventListener('click',()=>{referencePlayer.stop();stopPlayback();message('Stopped. Press Play rhythm, strum, or release and form your play pose to resume.');});
 $('sound-check').addEventListener('click',soundCheck);$('retry-sound').addEventListener('click',()=>prepareSound().catch(()=>{}));
 $('extra-chord').addEventListener('change',()=>{if($('extra-chord').value)userChooseChord($('extra-chord').value);});
 for(const key of ['volume','touch','reverb','tempo'])$(key).addEventListener('input',()=>{settings[key]=Number($(key).value);applySettings();save();if(key==='volume'&&settings.volume===0)message('Volume is at zero. Raise it to hear your guitar.');});
@@ -288,12 +291,12 @@ $('play-mode').addEventListener('change',()=>{settings.playMode=$('play-mode').v
 $('sensitivity').addEventListener('change',()=>{settings.sensitivity=$('sensitivity').value;stable.reset();leftGate.reset();motion.reset();gateOpen=false;applySettings();save();message('Gesture response updated. Responsive needs less finger straightening and confirms changes sooner.');});
 for(const [id,key] of [['metronome','metronome'],['palm-mute','palmMute'],['swap','swap']])$(id).addEventListener('change',()=>{settings[key]=$(id).checked;if(key==='swap'){leftGate.reset();stable.reset();gateOpen=false;motion.reset();if(!keyboardPlay&&!demo)guitar.mute();}save();});
 $('help').addEventListener('click',()=>$('help-dialog').showModal());$('close-help').addEventListener('click',()=>$('help-dialog').close());
-$('reset').addEventListener('click',()=>{stopPlayback();settings={...defaults};applySettings();save();lessonActive=false;chooseSong(SONGS[0]);setChord('C');count=0;$('strum-count').textContent='0 plays';message('Settings reset. Start with Check sound.');});
+$('reset').addEventListener('click',()=>{referencePlayer.stop();stopPlayback();settings={...defaults};applySettings();save();lessonActive=false;chooseSong(SONGS[0]);setChord('C');count=0;$('strum-count').textContent='0 plays';message('Settings reset. Start with Check sound.');});
 document.addEventListener('keydown',event=>{
   if(event.ctrlKey||event.metaKey||event.altKey||$('help-dialog').open||['INPUT','SELECT','TEXTAREA'].includes(event.target.tagName))return;
   if(event.code==='Space'&&!event.target.closest('button,a')){event.preventDefault();if(!event.repeat)manualStrum(event.shiftKey);}
   if(!event.repeat&&/^[1-8]$/.test(event.key))userChooseChord(Object.keys(GESTURES)[Number(event.key)-1]);
-  if(!event.repeat&&event.key.toLowerCase()==='m'){stopPlayback();message('Stopped and muted.');}
+  if(!event.repeat&&event.key.toLowerCase()==='m'){referencePlayer.stop();stopPlayback();message('Stopped and muted.');}
 });
 
 async function startCamera(){
@@ -378,7 +381,7 @@ function processHands(result,time){
       if(lessonActive){const view=songBeatAt(chosenSong,lessonPosition++);renderTraining(view,view.hit+1);if(lessonPosition>=view.total)finishLesson();}
     }
   }else if(requestedPlay())ensureTransport();
-  $('tracking-status').textContent=demo?'Listening · automatic accompaniment':performanceMuted?'Paused · release the left pose to re-arm':settings.playMode==='motion'?'Left hand down / up = strum':gateOpen?'Playing · lower left hand to pause':settings.mode==='gesture'&&!observedChord?'Show a right-hand chord, then the left L shape':'Left L shape = play · lower to pause';
+  $('tracking-status').textContent=demo?'Listening · generated exercise':performanceMuted?'Paused · release the left pose to re-arm':settings.playMode==='motion'?'Left hand down / up = strum':gateOpen?'Playing · lower left hand to pause':settings.mode==='gesture'&&!observedChord?'Show a right-hand chord, then the left L shape':'Left L shape = play · lower to pause';
   if(rhythmGesture.started!==null){
     const held=time-rhythmGesture.started;
     $('tracking-status').textContent=held>=rhythmGesture.automatic?'Return to your chord shape: restore Auto rhythm':held>=rhythmGesture.minimum?'Return to your chord shape: next rhythm · hold longer for Auto':'Holding your chord · right fist rhythm shortcut';
@@ -388,8 +391,8 @@ function processHands(result,time){
 $('camera-toggle').addEventListener('click',()=>running?stopCamera():startCamera());
 $('start-camera').addEventListener('click',startCamera);$('stop-camera').addEventListener('click',stopCamera);
 setInterval(()=>{if(running&&performance.now()-lastTracking>450){const hadGate=gateOpen;gateOpen=false;observedChord=null;if(hadGate&&!keyboardPlay&&!demo)guitar.mute();$('tracking-status').textContent='Tracking paused · keep your hands visible';}},100);
-document.addEventListener('visibilitychange',()=>{if(document.hidden){stopPlayback();if(running||starting)stopCamera();}});
-window.addEventListener('pagehide',()=>{stopPlayback();stopCamera();});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){referencePlayer.stop();stopPlayback();if(running||starting)stopCamera();}});
+window.addEventListener('pagehide',()=>{referencePlayer.stop();stopPlayback();stopCamera();});
 applySettings();chooseSong(SONGS[0]);setChord('C');$('session-status').textContent='Studio ready';$('transport-state').textContent='READY';
 
 // Real audio signal only: this meter does not access a microphone.

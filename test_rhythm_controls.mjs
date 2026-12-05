@@ -88,6 +88,6 @@ const lesson=studio();lesson.c.lessonActive=true;lesson.c.keyboardPlay=true;
 for(let beat=0;beat<song.totalBeats;beat++){
   lesson.beat(beat);assert.equal(lesson.c.settings.rhythm,songBeatAt(song,beat).rhythm);
 }
-assert.match(lesson.nodes.get('rhythm-status').textContent,/Chorus/);
+assert.match(lesson.nodes.get('rhythm-status').textContent,/Full progression/);
 assert.ok(lesson.calls.play.length>0);
-console.log('Passed hands-only rhythm commands, held chords, tracking-loss cancellation, preserved chord gestures, next-bar changes, Auto restoration, and production song-section playback.');
+console.log('Passed hands-only rhythm commands, held chords, tracking-loss cancellation, preserved chord gestures, next-bar changes, Auto restoration, and production exercise-section playback.');

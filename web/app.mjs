@@ -1,5 +1,5 @@
 import {CHORDS,FRETS,TUNING,RHYTHMS,RhythmControl,noteName,rhythmEvents,soundingChord,voicingFor,GuitarEngine} from './music.mjs';
-import {ChordLatch,PoseGate,RhythmGesture,handPose,isPlayPose} from './gestures.mjs';
+import {ChordLatch,PoseGate,RhythmGesture,PinchVolume,handPose,isPlayPose} from './gestures.mjs';
 import {handIcon,gestureDescription,GESTURES,playHandIcon} from './hand-icons.mjs';
 import {AudioTransport,StrumMotion} from './transport.mjs';
 
@@ -19,6 +19,7 @@ let chord='C',count=0;
 let keyboardPlay=false,performanceMuted=false,audioEpoch=0,loading=0,checkingSound=false,needsAttack=true;
 let running=false,starting=false,stream=null,worker=null,frameId=0,lastFrame=-1,lastSent=0,frameBusy=false,cameraEpoch=0,lastTracking=0,gateOpen=false,observedChord=null;
 const stable=new ChordLatch(65),leftGate=new PoseGate(45,140),motion=new StrumMotion();
+const volumeGesture=new PinchVolume();
 const rhythmGesture=new RhythmGesture(),rhythmControl=new RhythmControl(settings.rhythm);
 const canvas=$('overlay'),ctx=canvas.getContext('2d'),video=$('video'),visualTimers=new Set();
 const baseChord=name=>({Em7:'Em',Cadd9:'C',A7:'A',Fmaj7:'F'}[name]||name);
@@ -46,7 +47,7 @@ function applySettings(){
   $('tempo-value').textContent=settings.tempo+' BPM';$('rhythm-pattern').textContent=RHYTHMS[settings.rhythm].pattern;
   $('control-hint').textContent=settings.mode==='manual'?'Buttons and keys own chord selection. The camera can control rhythm without replacing your selected chord.':'Right-hand fingers select chords. Clicking a chord returns to manual control.';
   $('left-guide-title').textContent=settings.playMode==='hold'?'Hold L shape':'Move down / up';
-  $('left-guide-copy').textContent=settings.playMode==='hold'?'Index up + thumb out':'Left hand strums';
+  $('left-guide-copy').textContent=settings.playMode==='hold'?'Index + thumb gap = volume':'Left hand strums · L pose adjusts volume';
   transport.bpm=settings.tempo;guitar.setVolume(settings.volume/100);guitar.setAmbience(settings.reverb/100);
   updateRhythmUI();
 }
@@ -243,7 +244,7 @@ function stopCamera(){
   cameraEpoch++;running=false;starting=false;cancelAnimationFrame(frameId);worker?.terminate();worker=null;
   stream?.getTracks().forEach(track=>track.stop());stream=null;video.srcObject=null;frameBusy=false;gateOpen=false;leftGate.reset();stable.reset();motion.reset();observedChord=null;
   ctx.clearRect(0,0,canvas.width,canvas.height);$('stage').classList.remove('camera-on');$('empty-stage').hidden=false;$('stop-camera').hidden=true;$('camera-guide').hidden=true;$('camera-state').textContent='CAMERA OFF';$('camera-toggle').disabled=false;$('camera-toggle').textContent='Enable camera';$('fps').textContent='LOCAL PROCESSING';$('stage-badge').textContent='GESTURE STUDIO';$('tracking-status').textContent='Keyboard and rhythm controls are ready';$('start-camera').disabled=false;$('start-camera').textContent='Enable camera ↗';
-  rhythmGesture.reset();updateRhythmUI();
+  rhythmGesture.reset();volumeGesture.reset();save();updateRhythmUI();
   if(!keyboardPlay){transport.stop();guitar.mute();}
 }
 async function captureFrame(time){
@@ -274,7 +275,10 @@ function processHands(result,time){
   observedChord=stable.update(candidate||null,time,!!right);
   $('pose-readout').textContent=pose?`${pose.count} fingers · thumb ${pose.thumbOut?'out':'in'} · ${observedChord||'—'}`:'Show your right palm';
   if(settings.mode==='gesture'&&observedChord&&chord!==observedChord)setChord(observedChord);
-  const wasLeft=leftGate.open,leftReady=leftGate.update(isPlayPose(left,aspect,response()),time);
+  const playPose=isPlayPose(left,aspect,response());
+  const volume=volumeGesture.update(left,time,aspect,playPose,settings.volume);
+  if(volume!==null){settings.volume=volume;$('volume').value=volume;$('volume-value').textContent=volume+'%';guitar.setVolume(volume/100);$('left-guide-copy').textContent=`Thumb gap = volume · ${volume}%`;}
+  const wasLeft=leftGate.open,leftReady=leftGate.update(playPose,time);
   const rhythmCommand=rhythmGesture.update(rightFist,!!pose?.chord,time,rhythmEnabled&&leftReady&&!!observedChord&&!performanceMuted);
   if(rhythmCommand)requestRhythm(rhythmCommand);
   if(!leftReady)performanceMuted=false;

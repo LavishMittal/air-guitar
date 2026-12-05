@@ -147,3 +147,15 @@ for(const bank of Object.values(manifest.banks))for(const [midi,asset] of Object
 }
 assert.equal(sampleCount,90);
 console.log('Passed recorded-guitar checks: 90 verified samples, real six-string voicings, upstrokes, picking, soft string damping, and rhythm subdivisions.');
+
+const {PinchVolume}=await import('./web/gestures.mjs');
+const pinchHand=(ratio,scale=1)=>{const h=Array.from({length:21},()=>({x:0,y:0}));h[5]={x:.2*scale,y:0};h[17]={x:.4*scale,y:0};h[4]={x:.1*scale,y:.1*scale};h[8]={x:(.1+.2*ratio)*scale,y:.1*scale};return h;};
+const close=new PinchVolume(),wide=new PinchVolume();let low,high;
+for(let time=0;time<=1500;time+=50){low=close.update(pinchHand(.4),time,1,true,70);high=wide.update(pinchHand(2.5),time,1,true,70);}
+assert.equal(low,0);assert.equal(high,100);
+const near=new PinchVolume(),far=new PinchVolume();
+for(let time=0;time<=400;time+=50)assert.equal(near.update(pinchHand(1.4),time),far.update(pinchHand(1.4,.5),time),'Camera distance must not change volume.');
+assert.equal(near.update(null,450),null);assert.equal(near.update(pinchHand(1),500,1,false),null);
+assert.equal(near.update([],550),null);
+const smooth=new PinchVolume();const first=smooth.update(pinchHand(2.5),0,1,true,20);assert.ok(first>20&&first<100,'A new pose must fade toward its target instead of jumping.');
+console.log('Passed left thumb/index volume range, palm normalization, smoothing, pose release and tracking-loss safety.');

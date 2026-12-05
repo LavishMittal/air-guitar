@@ -134,6 +134,15 @@ motion speed controls strength. Hold mode preserves stationary L-shape playing.
 **Stop camera** releases the device without stopping an intentional camera-free
 rhythm. Switching tabs pauses all sound and tracking.
 
+## Left-hand volume
+
+With the camera on, keep the left index raised and thumb out in the existing
+L play pose. Narrow the thumb/index gap to lower volume, and widen it to raise
+volume. The slider and hand guide show the current level. Changes are smoothed
+and measured relative to palm width; moving toward the camera does not directly
+change volume. Losing tracking or releasing the pose holds the last level.
+The right hand still chooses chords, and the original play gate is unchanged.
+
 ## Strumming patterns
 
 Choose among 19 feels in **Rhythm pattern**, or use the DDUUDU, DDUUD and

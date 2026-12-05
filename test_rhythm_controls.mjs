@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
-import {ChordLatch,PoseGate,RhythmGesture} from './web/gestures.mjs';
+import {ChordLatch,PoseGate,RhythmGesture,PinchVolume} from './web/gestures.mjs';
 import {StrumMotion} from './web/transport.mjs';
 import {RHYTHMS,rhythmEvents,RhythmControl} from './web/music.mjs';
 
@@ -35,13 +35,13 @@ function studio(){
   const c={running:true,lastTracking:0,now:0,canvas:{width:640,height:480},video:{videoWidth:640,videoHeight:480},
     ctx:{clearRect(){},beginPath(){},arc(){},fill(){}},settings:{mode:'gesture',playMode:'hold',swap:false,tone:'warm',touch:75,rhythm:'fingerpick'},
     stable:new ChordLatch(65),leftGate:new PoseGate(45,140),motion:new StrumMotion(),rhythmGesture:new RhythmGesture(),rhythmControl:new RhythmControl('fingerpick'),
-    chord:'C',observedChord:null,gateOpen:false,performanceMuted:false,checkingSound:false,keyboardPlay:false,
+    volumeGesture:new PinchVolume(),chord:'C',observedChord:null,gateOpen:false,performanceMuted:false,checkingSound:false,keyboardPlay:false,
     needsAttack:true,defaults:{rhythm:'island'},
     $,RHYTHMS,rhythmEvents,
     handPose:hand=>({chord:hand.chord,count:hand.count,thumbOut:false}),isPlayPose:hand=>!!hand?.playPose,
     response:()=>1,baseChord:name=>name,save(){},at:(when,callback)=>callback(),audibleOptions:options=>options,
     transport:{running:true,position:0},ensureTransport(){},clearVisuals(){}};
-  c.performance={now:()=>c.now};c.guitar={play:(...args)=>calls.play.push(args),mute:()=>calls.mute++};
+  c.performance={now:()=>c.now};c.guitar={setVolume(){},play:(...args)=>calls.play.push(args),mute:()=>calls.mute++};
   c.setChord=name=>{c.chord=name;};c.pulse=name=>{c.chord=name;};
   c.message=text=>calls.messages.push(text);
   const context=vm.createContext(c);

@@ -130,3 +130,22 @@ export class RhythmGesture {
     return duration>=this.automatic?'auto':duration>=this.minimum?'next':null;
   }
 }
+
+// Thumb/index separation is measured in palm widths so camera distance does
+// not act as a volume knob. Smooth changes and hold the last level on dropout.
+export class PinchVolume {
+  constructor(){this.reset();}
+  reset(){this.value=null;this.previous=null;}
+  update(hand,time,aspect=1,enabled=true,current=70){
+    if(!enabled||!hand||!Number.isFinite(time)){this.reset();return null;}
+    if(![4,5,8,17].every(i=>Number.isFinite(hand[i]?.x)&&Number.isFinite(hand[i]?.y))){this.reset();return null;}
+    const palm=distance(hand,5,17,aspect);
+    if(palm<.01){this.reset();return null;}
+    const gap=distance(hand,4,8,aspect)/palm;
+    const target=Math.max(0,Math.min(100,(gap-.65)/1.6*100));
+    if(this.previous===null||time<=this.previous||time-this.previous>300)this.value=current;
+    const dt=this.previous===null?50:Math.max(1,Math.min(100,time-this.previous));this.previous=time;
+    this.value+=(target-this.value)*(1-Math.exp(-dt/130));
+    return Math.round(this.value);
+  }
+}

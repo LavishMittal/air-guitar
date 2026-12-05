@@ -182,9 +182,17 @@ export function voicingFor(name,shift=0){
 export const NOTE_NAMES=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
 export const noteName=midi=>NOTE_NAMES[((midi%12)+12)%12]+(Math.floor(midi/12)-1);
 export const RHYTHMS={
-  down:{label:'Steady downstrokes',pattern:'D · D · D · D'},
-  ballad:{label:'Acoustic ballad',pattern:'D — D U D U D U'},
-  alternating:{label:'Down / up',pattern:'D U · D U · D U · D U'},
+  down:{label:'Steady downstrokes · DDDD',pattern:'D · D · D · D',steps:'D-D-D-D-'},
+  ballad:{label:'Acoustic ballad · DDUDUDU',pattern:'D — D U D U D U',steps:'D-DUDUDU'},
+  alternating:{label:'Down / up · DUDUDUDU',pattern:'D U · D U · D U · D U',steps:'DUDUDUDU'},
+  island:{label:'Classic pop / island · DDUUDU',pattern:'D — D U — U D U',steps:'D-DU-UDU'},
+  campfire:{label:'Campfire · DDUUD',pattern:'D — D U — U D —',steps:'D-DU-UD-'},
+  folk:{label:'Folk / country · DDUDDU',pattern:'D — D U D — D U',steps:'D-DUD-DU'},
+  rock:{label:'Driving rock · DDDDU',pattern:'D — D — D — D U',steps:'D-D-D-DU'},
+  slowpop:{label:'Slow pop · DUDU',pattern:'D — — U D — — U',steps:'D--UD--U'},
+  offbeat:{label:'Offbeat upstrokes · UUUU',pattern:'— U — U — U — U',steps:'-U-U-U-U'},
+  shuffle:{label:'Blues shuffle · swung DUDUDUDU',pattern:'D — U · D — U · D — U · D — U',steps:'D-UD-UD-UD-U',subdivision:3},
+  sixteenth:{label:'16th-note pop groove',pattern:'D — — — / D U D U / — — D U / D U D U',steps:'D---DUDU--DUDUDU',subdivision:4},
   fingerpick:{label:'Fingerpicked arpeggio',pattern:'Bass · 3 · 2 · 1 · 3 · 2 · 1 · 2'},
   bass:{label:'Bass + chord',pattern:'BASS · D U · BASS · D U'},
   sway:{label:'12/8 sway',pattern:'ONE-and-a TWO-and-a THREE-and-a FOUR-and-a'},
@@ -196,6 +204,14 @@ export function rhythmEvents(style,beat,chord,transpose=0){
   const strings=voicingFor(chord,transpose).frets.flatMap((f,i)=>f<0?[]:[i]);
   const treble=strings.slice(-4),pick=i=>[i===0?strings[0]:treble[Math.min(treble.length-1,i-1)]];
   const down={offset:0,up:false,velocity:beat%4===0?1:.78};
+  const preset=RHYTHMS[style];
+  if(preset?.steps){
+    const subdivision=preset.subdivision||2;
+    return [...preset.steps.slice((beat%4)*subdivision,(beat%4+1)*subdivision)].flatMap((direction,i)=>direction==='-'?[]:[{
+      offset:i/subdivision,up:direction==='U',velocity:direction==='U'?.55:i===0?down.velocity:.68,
+      ...(direction==='U'?{strings:treble}:{})
+    }]);
+  }
   if(style==='fingerpick'){
     const pair=[[0,2],[3,4],[2,3],[4,3]][beat%4];
     return pair.map((i,n)=>({offset:n*.5,up:false,strings:pick(i),velocity:n===0?.9:.65}));

@@ -48,7 +48,7 @@ for(const [name,gesture] of Object.entries(GESTURES)){
 console.log('All eight illustrated chord gestures match recognition, including scaled/rotated hands.');
 
 const {HoldPlayer,isPlayPose}=await import('./web/gestures.mjs');
-const {SONGS,SongPractice}=await import('./web/songs.mjs');
+const {SONGS,SongPractice,songEventsAt}=await import('./web/songs.mjs');
 function poseFor(count,thumb=true){
   const hand=Array.from({length:21},()=>({x:0,y:0}));
   for(const [i,tip] of [8,12,16,20].entries()){
@@ -121,6 +121,24 @@ for(const [name,frets] of Object.entries(FRETS)){
 }
 assert.equal([0,1,2,3].flatMap(b=>rhythmEvents('ballad',b,'C')).length,7);
 assert.equal([0,1,2,3].flatMap(b=>rhythmEvents('sway',b,'C')).length,12);
+assert.equal(Object.keys(RHYTHMS).length,17);
+// Absolute positions are an independent musical expectation, not generated from
+// the pattern grid: skip beat 3's downstroke, keeping the preceding chord ringing.
+const bar=style=>[0,1,2,3].flatMap(beat=>rhythmEvents(style,beat,'C').map(e=>[beat+e.offset,e.up?'U':'D']));
+assert.deepEqual(bar('island'),[[0,'D'],[1,'D'],[1.5,'U'],[2.5,'U'],[3,'D'],[3.5,'U']]);
+assert.deepEqual(bar('campfire'),[[0,'D'],[1,'D'],[1.5,'U'],[2.5,'U'],[3,'D']]);
+assert.deepEqual(bar('folk'),[[0,'D'],[1,'D'],[1.5,'U'],[2,'D'],[3,'D'],[3.5,'U']]);
+assert.deepEqual(bar('rock'),[[0,'D'],[1,'D'],[2,'D'],[3,'D'],[3.5,'U']]);
+assert.deepEqual(bar('slowpop'),[[0,'D'],[1.5,'U'],[2,'D'],[3.5,'U']]);
+assert.deepEqual(bar('offbeat'),[[.5,'U'],[1.5,'U'],[2.5,'U'],[3.5,'U']]);
+assert.equal(rhythmEvents('shuffle',0,'C')[1].offset,2/3);
+assert.deepEqual(rhythmEvents('sixteenth',1,'C').map(e=>e.offset),[0,.25,.5,.75]);
+for(const style of Object.keys(RHYTHMS))for(let beat=0;beat<4;beat++){
+  assert.deepEqual(rhythmEvents(style,beat,'C').map(e=>[e.offset,e.up]),rhythmEvents(style,beat+4,'G').map(e=>[e.offset,e.up]),'Chord changes and repeats must preserve rhythmic timing.');
+}
+assert.deepEqual(songEventsForOffbeat(),[.5],'An exercise must not add an extra downstroke to an offbeat pattern.');
+function songEventsForOffbeat(){return songEventsAt({chords:['C'],beats:[4],rhythm:'offbeat'},0).map(e=>e.offset);}
+
 const engine=new GuitarEngine(),stops=[],starts=[];
 const param=()=>({value:0,setTargetAtTime(){},cancelScheduledValues(){},setValueAtTime(){},linearRampToValueAtTime(){}});
 engine.context={currentTime:1,

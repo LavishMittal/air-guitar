@@ -134,6 +134,38 @@ motion speed controls strength. Hold mode preserves stationary L-shape playing.
 **Stop camera** releases the device without stopping an intentional camera-free
 demo. Switching tabs pauses all sound and tracking.
 
+## Strumming patterns
+
+Choose among 17 feels in **Rhythm pattern**, or use the DDUUDU, DDUUD and
+DDUDDU shortcut buttons. D means downstroke, U means upstroke, and a dash means
+let the strings ring without another stroke. The timing grid is aligned to the
+four main beats; the letters alone do not describe the pauses.
+
+| Preset | Timing over `1 & 2 & 3 & 4 &` |
+| --- | --- |
+| Classic pop / island (DDUUDU) | `D – D U – U D U` |
+| Campfire (DDUUD) | `D – D U – U D –` |
+| Folk / country (DDUDDU) | `D – D U D – D U` |
+| Driving rock (DDDDU) | `D – D – D – D U` |
+| Slow pop (DUDU) | `D – – U D – – U` |
+| Offbeat upstrokes (UUUU) | `– U – U – U – U` |
+
+Blues shuffle places its upstroke two-thirds of the way through each beat;
+the 16th-note groove uses four slots per beat (`1 e & a`). Existing downstrokes,
+ballad, alternating strums, fingerpicking, bass/chord, 12/8 sway, sustain,
+backbeat and light offbeat presets remain available. Selecting a preset turns
+off automatic exercise rhythm. While playing, a change enters on the next bar.
+Keep the left L pose held and change right-hand chord shapes: the pattern
+continues without restarting at every chord. A brief right fist and release
+cycles patterns; a longer fist restores Auto as before. In Expressive mode,
+each physical stroke still produces one strum; repeated presets use Hold mode
+or the Play rhythm button.
+
+Rhythm teaching references: [BBC Radio 2 strumming lesson](https://downloads.bbc.co.uk/radio2/guitarpickup/lesson-3.pdf)
+and [Yamaha's beginner rhythm guide](https://hub.yamaha.com/music-educators/instruments/guitars-education/guitar-strumming-patterns-for-beginners/).
+A reusable strum is an accompaniment choice; matching a particular recording
+also requires its chords, tempo, key and arrangement.
+
 ## Official recordings and chord exercises
 
 The **Original recordings** player contains official artist/label YouTube uploads
@@ -243,7 +275,7 @@ Checks cover chord gestures, Dm recognition, timing, tracking loss, exercise pro
 sample integrity, guitar voicings, rhythm subdivisions, and audio scheduling.
 For an actual recorded-audio check, start the local server, open
 http://127.0.0.1:8000/audio-quality.html and click Run audio check. It renders C/Am/F/G
-and all four complete exercise timelines, checking non-silent beats, distinct chord
+all 17 rhythm presets and all four complete exercise timelines, checking non-silent beats, distinct chord
 waveforms, finite samples and output headroom. Signal tests do not establish musical resemblance to commercial recordings. This test page is excluded from
 release builds. Live hand accuracy and speaker latency still need hands-on checks.
 

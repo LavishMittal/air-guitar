@@ -74,6 +74,13 @@ playing.frame(2160);assert.equal(playing.c.rhythmControl.pending,'auto');
 playing.beat(5);assert.equal(playing.c.settings.rhythm,'bass');
 playing.beat(8);assert.equal(playing.c.settings.rhythm,'fingerpick');assert.equal(playing.c.rhythmControl.automatic,true);
 
+// Starting on an upstroke-only preset must not invent a downstroke at beat 1.
+const offbeat=studio();offbeat.c.rhythmControl.request('offbeat');offbeat.c.settings.rhythm='offbeat';
+offbeat.frame(0);offbeat.frame(80);offbeat.beat(0);
+assert.equal(offbeat.calls.play.length,1);
+assert.equal(offbeat.calls.play[0][2],true);
+assert.equal(offbeat.calls.play[0][3].when,.375);
+
 const lost=studio();lost.frame(0);lost.frame(80);
 for(let time=160;time<=560;time+=80)lost.frame(time,{fist:true});
 lost.frame(640,{right:false});lost.frame(720);

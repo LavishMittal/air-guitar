@@ -53,7 +53,7 @@ export function songEventsAt(song,position,override,transpose=0){
     const style=override||view.rhythm;
     if(style==='sustain')return view.hit===0?[{chord:view.chord,offset,up:false,velocity:.85}]:[];
     const events=rhythmEvents(style,Math.floor(position),view.chord,transpose).filter(event=>event.offset>=offset&&event.offset<offset+duration);
-    if(view.hit===0&&!events.some(event=>event.offset===offset))events.unshift({offset,up:false,velocity:.85});
+    if(view.hit===0&&!RHYTHMS[style]?.steps&&!events.some(event=>event.offset===offset))events.unshift({offset,up:false,velocity:.85});
     return events.map(event=>({...event,chord:view.chord}));
   });
 }

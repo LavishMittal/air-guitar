@@ -55,11 +55,20 @@ function applySettings(){
   updateRhythmUI();
 }
 function currentRhythmView(){return lessonActive?(shownBeat||songBeatAt(chosenSong,lessonPosition)):songBeatAt(chosenSong,0);}
+function renderRhythmGrid(style){
+  const preset=RHYTHMS[style],subdivision=preset.subdivision||2;
+  $('rhythm-grid').hidden=!preset.steps;
+  $('rhythm-grid').innerHTML=preset.steps?[...preset.steps].map((stroke,i)=>{
+    const part=i%subdivision,count=part===0?Math.floor(i/subdivision)+1:subdivision===4?['','e','&','a'][part]:subdivision===3?['','trip','let'][part]:'&';
+    return `<span class="rhythm-cell${stroke==='-'?' rest':''}${part===0?' pulse':''}"><small>${count}</small><strong>${stroke==='-'?'—':stroke}</strong></span>`;
+  }).join(''):'';
+}
 function updateRhythmUI(){
   const pending=rhythmControl.pending,automatic=pending==='auto'||(pending===null&&rhythmControl.automatic);
   $('song-rhythm-auto').checked=automatic;
   $('rhythm').value=pending&&pending!=='auto'?pending:settings.rhythm;
-  $('rhythm-pattern').textContent=RHYTHMS[settings.rhythm].pattern;
+  $('rhythm-pattern').textContent=RHYTHMS[pending&&pending!=='auto'?pending:settings.rhythm].pattern;
+  renderRhythmGrid(pending&&pending!=='auto'?pending:settings.rhythm);
   const view=currentRhythmView(),name=RHYTHMS[settings.rhythm].label;
   const status=pending!==null?`Next bar: ${pending==='auto'?'automatic exercise rhythm':RHYTHMS[pending].label}`:rhythmControl.automatic?`Auto · ${chosenSong.title} · ${lessonActive?view.section:'start practice for section changes'}`:'Custom rhythm · hold right fist 1.2 seconds, then release to restore Auto';
   $('rhythm-status').textContent=status;
@@ -144,7 +153,7 @@ function scheduleBeat({when,beat,duration}){
   const musicalBeat=lessonActive?lessonPosition:beat;
   rhythm=rhythmControl.atBeat(musicalBeat,view?.rhythm||chosenSong.rhythm);
   const events=lessonActive?songEventsAt(chosenSong,lessonPosition,rhythmControl.automatic?undefined:rhythm,settings.transpose):rhythmEvents(rhythm,musicalBeat,played,settings.transpose);
-  if(needsAttack&&!events.some(event=>event.offset===0))events.unshift({offset:0,chord:played,up:false,velocity:.85});needsAttack=false;
+  if(needsAttack&&!RHYTHMS[rhythm]?.steps&&!events.some(event=>event.offset===0))events.unshift({offset:0,chord:played,up:false,velocity:.85});needsAttack=false;
   for(const event of events){
     if(lessonActive&&!demo&&$('training-mode').value==='coach'&&baseChord(event.chord||played)!==baseChord(chord))continue;
     guitar.play(event.chord||played,settings.tone,event.up,audibleOptions({when:when+event.offset*duration,velocity:settings.touch/100*event.velocity,strings:event.strings}));
@@ -283,6 +292,7 @@ $('sound-check').addEventListener('click',soundCheck);$('retry-sound').addEventL
 $('extra-chord').addEventListener('change',()=>{if($('extra-chord').value)userChooseChord($('extra-chord').value);});
 for(const key of ['volume','touch','reverb','tempo'])$(key).addEventListener('input',()=>{settings[key]=Number($(key).value);applySettings();save();if(key==='volume'&&settings.volume===0)message('Volume is at zero. Raise it to hear your guitar.');});
 $('rhythm').addEventListener('change',()=>requestRhythm($('rhythm').value));
+for(const name of ['island','campfire','folk'])$('rhythm-'+name).addEventListener('click',()=>requestRhythm(name));
 $('song-rhythm-auto').addEventListener('change',()=>requestRhythm($('song-rhythm-auto').checked?'auto':settings.rhythm));
 $('transpose').addEventListener('change',()=>{settings.transpose=Number($('transpose').value);applySettings();setChord(chord);save();});
 $('tone').addEventListener('change',async()=>{settings.tone=$('tone').value;applySettings();save();try{await prepareSound();}catch{}});

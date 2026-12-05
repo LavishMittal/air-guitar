@@ -48,7 +48,6 @@ for(const [name,gesture] of Object.entries(GESTURES)){
 console.log('All eight illustrated chord gestures match recognition, including scaled/rotated hands.');
 
 const {HoldPlayer,isPlayPose}=await import('./web/gestures.mjs');
-const {SONGS,SongPractice,songEventsAt}=await import('./web/songs.mjs');
 function poseFor(count,thumb=true){
   const hand=Array.from({length:21},()=>({x:0,y:0}));
   for(const [i,tip] of [8,12,16,20].entries()){
@@ -79,18 +78,7 @@ assert(!hold.update(true,'Dm',2000,80),'camera gap must not cause an immediate n
 const guided=new HoldPlayer();
 for(let t=0;t<=200;t+=40)guided.update(true,'C',t,80,false);
 assert(!guided.update(true,'G',240,80,false),'guide chord changes must wait for the next beat');
-assert.equal(SONGS.length,6);
-assert.deepEqual(SONGS.find(song=>song.id==='papa-kehte-hain').chords.slice(0,4),['C','Am','F','G']);
-for(const song of SONGS){
-  assert.equal(song.chords.length,song.beats.length);
-  assert(song.chords.every(name=>CHORDS[name]));
-  const lesson=new SongPractice();lesson.start(song);
-  assert(!lesson.register('not a chord'));
-  for(let i=0;i<song.beats.reduce((a,b)=>a+b,0);i+=.5)assert(lesson.register(lesson.target,.5));
-  assert.equal(lesson.loops,1);assert.equal(lesson.step,0);assert.equal(lesson.hits,0);
-  lesson.stop();assert.equal(lesson.target,null);
-}
-console.log('Passed Dm regression, left index-only gate, held beats, chord changes, dropout safety, and all six song lesson timelines.');
+console.log('Passed Dm regression, left-hand gate, held beats, chord changes and dropout safety.');
 
 const {ChordLatch,PoseGate}=await import('./web/gestures.mjs');
 const latch=new ChordLatch();
@@ -136,9 +124,6 @@ assert.deepEqual(rhythmEvents('sixteenth',1,'C').map(e=>e.offset),[0,.25,.5,.75]
 for(const style of Object.keys(RHYTHMS))for(let beat=0;beat<4;beat++){
   assert.deepEqual(rhythmEvents(style,beat,'C').map(e=>[e.offset,e.up]),rhythmEvents(style,beat+4,'G').map(e=>[e.offset,e.up]),'Chord changes and repeats must preserve rhythmic timing.');
 }
-assert.deepEqual(songEventsForOffbeat(),[.5],'An exercise must not add an extra downstroke to an offbeat pattern.');
-function songEventsForOffbeat(){return songEventsAt({chords:['C'],beats:[4],rhythm:'offbeat'},0).map(e=>e.offset);}
-
 const engine=new GuitarEngine(),stops=[],starts=[];
 const param=()=>({value:0,setTargetAtTime(){},cancelScheduledValues(){},setValueAtTime(){},linearRampToValueAtTime(){}});
 engine.context={currentTime:1,

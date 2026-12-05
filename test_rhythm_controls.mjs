@@ -3,8 +3,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {ChordLatch,PoseGate,RhythmGesture} from './web/gestures.mjs';
 import {StrumMotion} from './web/transport.mjs';
-import {SONGS,songBeatAt,songSlicesAt,songEventsAt,SongRhythmControl} from './web/songs.mjs';
-import {RHYTHMS,rhythmEvents} from './web/music.mjs';
+import {RHYTHMS,rhythmEvents,RhythmControl} from './web/music.mjs';
 
 const gesture=new RhythmGesture();
 for(let time=0;time<=480;time+=80)assert.equal(gesture.update(true,false,time),null);
@@ -18,16 +17,13 @@ assert.equal(gesture.update(false,true,2800),null,'A tracking gap cancels the co
 gesture.update(true,false,2880);gesture.update(true,false,2960,false);
 assert.equal(gesture.update(false,true,3040),null,'Releasing the left play pose cancels the command.');
 
-const selection=new SongRhythmControl(),song={title:'Rhythm control fixture',chords:['C','G','Am'],beats:[16,16,16],sections:['Picking','Bass','Full progression'],styles:['fingerpick','bass','ballad'],totalBeats:48,rhythm:'fingerpick'};
-for(let beat=0;beat<song.totalBeats;beat++)assert.equal(selection.atBeat(beat,songBeatAt(song,beat).rhythm),songBeatAt(song,beat).rhythm);
+const selection=new RhythmControl('fingerpick');
 selection.request('ballad',true);
-assert.equal(selection.atBeat(1,'fingerpick'),'fingerpick');assert.equal(selection.atBeat(3,'fingerpick'),'fingerpick');
-assert.equal(selection.atBeat(4,'fingerpick'),'ballad');assert.equal(selection.automatic,false);
-selection.request('auto',true);assert.equal(selection.atBeat(5,'down'),'ballad');
-assert.equal(selection.atBeat(8,'down'),'down');assert.equal(selection.automatic,true);
+assert.equal(selection.atBeat(1),'fingerpick');assert.equal(selection.atBeat(3),'fingerpick');
+assert.equal(selection.atBeat(4),'ballad');assert.equal(selection.pending,null);
 selection.request('bass',true);selection.request('alternating',true);
-assert.equal(selection.atBeat(12,'sustain'),'alternating','The latest request wins without stacking changes.');
-assert.equal(selection.request('unknown'),false);selection.reset();assert.equal(selection.automatic,true);assert.equal(selection.pending,null);
+assert.equal(selection.atBeat(8),'alternating','The latest request wins without stacking changes.');
+assert.equal(selection.request('unknown'),false);selection.reset('island');assert.equal(selection.atBeat(0),'island');
 
 // Exercise the real frame handler and audio scheduler with deterministic hand
 // observations, fake output calls, and no camera/audio-device side effects.
@@ -38,18 +34,18 @@ function studio(){
   const $=id=>{if(!nodes.has(id))nodes.set(id,{textContent:'',value:'follow',checked:false,hidden:false});return nodes.get(id);};
   const c={running:true,lastTracking:0,now:0,canvas:{width:640,height:480},video:{videoWidth:640,videoHeight:480},
     ctx:{clearRect(){},beginPath(){},arc(){},fill(){}},settings:{mode:'gesture',playMode:'hold',swap:false,tone:'warm',touch:75,rhythm:'fingerpick'},
-    stable:new ChordLatch(65),leftGate:new PoseGate(45,140),motion:new StrumMotion(),rhythmGesture:new RhythmGesture(),rhythmControl:new SongRhythmControl(),
-    chord:'C',observedChord:null,gateOpen:false,performanceMuted:false,finishing:false,checkingSound:false,demo:false,keyboardPlay:false,
-    lessonActive:false,lessonPosition:0,chosenSong:song,shownBeat:null,needsAttack:true,
-    $,RHYTHMS,rhythmEvents,songBeatAt,songSlicesAt,songEventsAt,
+    stable:new ChordLatch(65),leftGate:new PoseGate(45,140),motion:new StrumMotion(),rhythmGesture:new RhythmGesture(),rhythmControl:new RhythmControl('fingerpick'),
+    chord:'C',observedChord:null,gateOpen:false,performanceMuted:false,checkingSound:false,keyboardPlay:false,
+    needsAttack:true,defaults:{rhythm:'island'},
+    $,RHYTHMS,rhythmEvents,
     handPose:hand=>({chord:hand.chord,count:hand.count,thumbOut:false}),isPlayPose:hand=>!!hand?.playPose,
     response:()=>1,baseChord:name=>name,save(){},at:(when,callback)=>callback(),audibleOptions:options=>options,
     transport:{running:true,position:0},ensureTransport(){},clearVisuals(){}};
   c.performance={now:()=>c.now};c.guitar={play:(...args)=>calls.play.push(args),mute:()=>calls.mute++};
-  c.setChord=name=>{c.chord=name;};c.pulse=name=>{c.chord=name;};c.renderTraining=view=>{c.shownBeat=view;};
-  c.message=text=>calls.messages.push(text);c.finishLesson=()=>{c.finishing=true;};
+  c.setChord=name=>{c.chord=name;};c.pulse=name=>{c.chord=name;};
+  c.message=text=>calls.messages.push(text);
   const context=vm.createContext(c);
-  vm.runInContext(excerpt('function currentRhythmView(', 'function setChord('),context);
+  vm.runInContext(excerpt('function renderRhythmGrid(', 'function setChord('),context);
   vm.runInContext(excerpt('function requestedPlay(', 'function ensureTransport('),context);
   vm.runInContext(excerpt('function processHands(', "\n$('camera-toggle')"),context);
   function frame(time,{fist=false,right=true,left=true,playPose=true,chord='C',count=1}={}){
@@ -68,11 +64,11 @@ assert.equal(playing.c.rhythmControl.pending,null,'Holding the fist alone must n
 playing.frame(720);assert.equal(playing.c.rhythmControl.pending,'bass');
 assert.equal(playing.c.chord,'C');assert.equal(playing.calls.mute,0,'The left L pose and current chord stay active during the command.');
 playing.beat(1);assert.equal(playing.c.settings.rhythm,'fingerpick');
-playing.beat(4);assert.equal(playing.c.settings.rhythm,'bass');assert.equal(playing.nodes.get('song-rhythm-auto').checked,false);
+playing.beat(4);assert.equal(playing.c.settings.rhythm,'bass');
 for(let time=800;time<=2080;time+=160)playing.frame(time,{fist:true});
-playing.frame(2160);assert.equal(playing.c.rhythmControl.pending,'auto');
+playing.frame(2160);assert.equal(playing.c.rhythmControl.pending,'island');
 playing.beat(5);assert.equal(playing.c.settings.rhythm,'bass');
-playing.beat(8);assert.equal(playing.c.settings.rhythm,'fingerpick');assert.equal(playing.c.rhythmControl.automatic,true);
+playing.beat(8);assert.equal(playing.c.settings.rhythm,'island');
 
 // Starting on an upstroke-only preset must not invent a downstroke at beat 1.
 const offbeat=studio();offbeat.c.rhythmControl.request('offbeat');offbeat.c.settings.rhythm='offbeat';
@@ -91,31 +87,9 @@ assert.equal(lowered.c.rhythmControl.pending,null,'The shortcut only works while
 const normal=studio();normal.frame(0);normal.frame(80);normal.frame(160,{chord:'F',count:4});normal.frame(240,{chord:'F',count:4});
 assert.equal(normal.c.chord,'F');assert.equal(normal.c.rhythmControl.pending,null,'An open-hand F gesture still selects F.');
 
-const lesson=studio();lesson.c.lessonActive=true;lesson.c.keyboardPlay=true;
-for(let beat=0;beat<song.totalBeats;beat++){
-  lesson.beat(beat);assert.equal(lesson.c.settings.rhythm,songBeatAt(song,beat).rhythm);
-}
-assert.match(lesson.nodes.get('rhythm-status').textContent,/Full progression/);
-assert.ok(lesson.calls.play.length>0);
-console.log('Passed hands-only rhythm commands, held chords, tracking-loss cancellation, preserved chord gestures, next-bar changes, Auto restoration, and production exercise-section playback.');
-
-// Preview and Easy practice use precisely the same production scheduler and
-// must emit the same guitar notes, velocities, strings and audio-clock times.
-for(const actual of SONGS){
- const practice=studio(),preview=studio();
- for(const session of [practice,preview]){session.c.chosenSong=actual;session.c.lessonActive=true;}
- practice.c.keyboardPlay=true;preview.c.demo=true;
- for(let beat=0;beat<actual.totalBeats;beat++){
-  practice.beat(beat);preview.beat(beat);
-  assert.equal(practice.c.settings.rhythm,songBeatAt(actual,beat).rhythm);
- }
- assert.ok(practice.calls.play.length>0,actual.title+' must schedule guitar strokes');
- assert.deepEqual(JSON.parse(JSON.stringify(practice.calls.play)),JSON.parse(JSON.stringify(preview.calls.play)),actual.title+' preview and practice must match');
-}
-// Use the production lesson-only gesture mapping, not a separately coded alias.
-const major=studio();major.c.chosenSong=SONGS.find(song=>song.id==='gulabi-aankhen');major.c.lessonActive=true;major.c.lessonPosition=12;major.c.$('training-mode').value='coach';
-const baseStart=source.indexOf('const baseChord='),baseEnd=source.indexOf('\n',baseStart);
-vm.runInContext(source.slice(baseStart,baseEnd).replace('const baseChord=','baseChord='),major.c);
-major.frame(0,{chord:'Em',count:2});major.frame(80,{chord:'Em',count:2});major.beat(12);
-assert.equal(major.c.chord,'E');assert.equal(major.calls.play[0][0],'E','The Gulabi E-major target must not sound Em.');
-major.c.lessonActive=false;assert.equal(major.c.baseChord('E'),'E','Free play must retain its normal chord mapping.');
+const changed=studio(),queued=[];changed.c.at=(when,callback)=>queued.push(callback);
+changed.frame(0);changed.frame(80);changed.beat(0);
+changed.c.setChord('G');queued.splice(0).forEach(callback=>callback());
+assert.equal(changed.c.chord,'G','A scheduled beat indicator must not undo the chord just selected by the player.');
+changed.beat(1);assert.equal(changed.calls.play.at(-1)[0],'G');
+console.log('Passed hands-only rhythm commands, held chords, tracking-loss cancellation, preserved chord gestures, next-bar changes, default restoration, offbeat timing and chord ownership.');

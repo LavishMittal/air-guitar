@@ -202,6 +202,20 @@ export const RHYTHMS={
   backbeat:{label:'Soul backbeat',pattern:'BASS · BRUSH · BASS · BRUSH'},
   reggae:{label:'Light offbeat',pattern:'bass & BRUSH · & BRUSH · bass & BRUSH · & BRUSH'},
 };
+// Free-play rhythm changes take effect at the next bar, without restarting it.
+export class RhythmControl {
+  constructor(pattern='island'){this.reset(pattern);}
+  reset(pattern='island'){this.pattern=RHYTHMS[pattern]?pattern:'island';this.pending=null;}
+  request(pattern,playing=false){
+    if(!RHYTHMS[pattern])return false;
+    if(playing)this.pending=pattern;else{this.pattern=pattern;this.pending=null;}
+    return true;
+  }
+  atBeat(beat){
+    if(this.pending!==null&&beat%4===0){this.pattern=this.pending;this.pending=null;}
+    return this.pattern;
+  }
+}
 export function rhythmEvents(style,beat,chord,transpose=0){
   const strings=voicingFor(chord,transpose).frets.flatMap((f,i)=>f<0?[]:[i]);
   const treble=strings.slice(-4),pick=i=>[i===0?strings[0]:treble[Math.min(treble.length-1,i-1)]];

@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "build": "node build_static.mjs",
-    "test": "node test_web.mjs && node test_transport.mjs && node test_rhythm_controls.mjs && node test_lessons.mjs",
+    "test": "node test_web.mjs && node test_transport.mjs && node test_rhythm_controls.mjs && node test_free_play.mjs",
     "test:deploy": "node test_deploy.mjs"
   }
 }

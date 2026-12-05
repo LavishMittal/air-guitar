@@ -1,8 +1,8 @@
 # Air Guitar Studio
 
 Play a virtual acoustic guitar with your hands, right in your browser. Choose
-chords with your right hand, hold the rhythm with your left, and learn through
-guided beginner guitar song accompaniments. Buttons and keyboard controls also work without a camera.
+chords with your right hand and hold the rhythm with your left. Buttons and
+keyboard controls also work without a camera.
 
 **Status:** v2.0 beta — playable browser guitar with recorded audio and hand controls.
 
@@ -14,12 +14,12 @@ guided beginner guitar song accompaniments. Buttons and keyboard controls also w
 - 90 recorded steel-string and nylon guitar notes, with real six-string voicings.
 - Downstrokes, upstrokes, individual string picking, and nine rhythm styles.
 - Per-string decay and damping for smoother chord transitions.
-- Six sourced beginner guitar accompaniments: three Hindi and three English songs.
+- Free play with chord buttons, hand gestures, individual strings and a playable fretboard.
 - A clear camera image with gesture guides below it, grey dots, and an output waveform.
 - Expanded camera view, 720p preview where supported, and adjustable gesture response.
 - Adjustable tempo, picking strength, volume, and room ambience.
 - Responsive cold-blue interface and browser-saved preferences.
-- Camera-independent Listen mode, a four-chord sound check, and a real output meter.
+- Camera-independent rhythm playback, a four-chord sound check, and a real output meter.
 - Background hand tracking, an independent audio clock, and explicit manual control.
 - A playable 0–12 fretboard, extra chord voicings, key shift, and palm muting.
 
@@ -28,7 +28,7 @@ guided beginner guitar song accompaniments. Buttons and keyboard controls also w
 | Technology | Role |
 | --- | --- |
 | HTML and CSS | Page structure, responsive layouts, and theme |
-| JavaScript modules | App state, gesture rules, audio scheduling, and training |
+| JavaScript modules | App state, gesture rules, audio scheduling, and free-play controls |
 | MediaPipe Hand Landmarker | Pretrained hand landmark detection |
 | Web Audio API | Recorded-note playback, effects, and waveform analysis |
 | Python | Local server, release builder, downloader, and desktop prototype |
@@ -117,22 +117,22 @@ pose after Stop to resume camera playback.
 and select **Right-hand gestures** with **Easy · hold left L shape**. After a
 chord is recognized, close the right hand into a fist for 0.3–1.2 seconds, then
 return to a chord shape to request the next rhythm. Hold the fist for at least
-1.2 seconds before returning to restore **Automatic song rhythm**. One release
+1.2 seconds before returning to reset the rhythm to **DDUUDU**. One release
 produces one command. The recognized chord is held through the fist gesture;
 normal open-finger chord shapes retain their existing mappings. Tracking loss
 or releasing the left play pose cancels the command.
 
 Rhythm changes enter at the next four-pulse bar boundary during playback.
 While paused, they apply immediately. The rhythm status shows the current or
-queued pattern. Selecting a song or starting practice restores automatic rhythm;
-the pattern follows the song sections as the lesson advances.
+queued pattern. A long right-fist gesture restores the default DDUUDU preset.
+No song or lesson can override the selected rhythm.
 The checkbox and rhythm menu provide equivalent on-screen controls. Song Coach
 mode keeps chord selection with the player; Follow chooses chords automatically.
 
 Optional **Expressive** mode uses a left-hand downward/upward motion for strokes;
 motion speed controls strength. Hold mode preserves stationary L-shape playing.
 **Stop camera** releases the device without stopping an intentional camera-free
-demo. Switching tabs pauses all sound and tracking.
+rhythm. Switching tabs pauses all sound and tracking.
 
 ## Strumming patterns
 
@@ -153,11 +153,10 @@ four main beats; the letters alone do not describe the pauses.
 Blues shuffle places its upstroke two-thirds of the way through each beat;
 the 16th-note groove uses four slots per beat (`1 e & a`). Existing downstrokes,
 ballad, alternating strums, fingerpicking, bass/chord, 12/8 sway, sustain,
-backbeat and light offbeat presets remain available. Selecting a preset turns
-off automatic song rhythm. While playing, a change enters on the next bar.
+backbeat and light offbeat presets remain available. While playing, a preset change enters on the next bar.
 Keep the left L pose held and change right-hand chord shapes: the pattern
 continues without restarting at every chord. A brief right fist and release
-cycles patterns; a longer fist restores Auto as before. In Expressive mode,
+cycles patterns; a longer fist resets to DDUUDU. In Expressive mode,
 each physical stroke still produces one strum; repeated presets use Hold mode
 or the Play rhythm button.
 
@@ -165,52 +164,6 @@ Rhythm teaching references: [BBC Radio 2 strumming lesson](https://downloads.bbc
 and [Yamaha's beginner rhythm guide](https://hub.yamaha.com/music-educators/instruments/guitars-education/guitar-strumming-patterns-for-beginners/).
 A reusable strum is an accompaniment choice; matching a particular recording
 also requires its chords, tempo, key and arrangement.
-
-## Six beginner song lessons
-
-The external recording/YouTube section has been removed. The song library now
-contains exactly three Hindi and three English lessons, with language filters,
-current/next hand gestures, beat counts, optional looping, slower playback and
-an Easy or Coach practice mode. Each excerpt lasts eight bars.
-
-| Song | Language | Chords | Lesson pulse / rhythm |
-| --- | --- | --- | --- |
-| Give Me Some Sunshine | Hindi | C, G, F | 97 BPM; acoustic folk sixteenth-note turn |
-| Papa Kehte Hain | Hindi | C, Am, F, G | 95 BPM; quarter-note downstrokes |
-| Gulabi Aankhen | Hindi | Am, G, F, E | 150 BPM; beginner DDUUDU cover |
-| Leaving on a Jet Plane | English | G, C, D | 136 BPM; downstrokes on 1 and 3 |
-| Knockin' on Heaven's Door | English | G, D, Am, C | 69 BPM; gentle ballad cover |
-| Stand by Me | English | G, Em, C, D | 120 BPM; DDUUDU cover |
-
-**Hear guitar preview** and **Start practice → Easy** share the same arrangement
-and production scheduler: chord durations, stroke directions, string selection
-and velocities match at the same settings. Coach waits when the wrong chord is
-selected, so its timeline intentionally pauses until the learner is ready.
-The speed selector offers 100%, 85% and 70% without changing pitch. Guitar pitch
-can remain in the shape key or shift by ±2 semitones. Stand by Me's G shapes
-sound in the original A key when +2 is selected.
-
-These are guitar-only **accompaniments to sing over**, not the complete original
-recordings or transcriptions of their vocal melody. Correct chord playback does
-not imply a recognizable instrumental melody. No original vocal audio, unverified
-lead notes or exact-recording claims are bundled. Some strums are explicitly
-labelled beginner acoustic-cover choices. A separately verified melody or riff
-arrangement is still required to meet a note-for-note instrumental-cover goal.
-
-For **Gulabi Aankhen**, the E target is E major, not Em. While this lesson is
-active, the two-finger/thumb-out Em gesture plays E at the E target. The target,
-hint and current chord identify E; the mapping does not change free play.
-Camera-controlled Hold, Expressive up/down strokes, right-fist rhythm overrides,
-manual chord buttons and all existing rhythm presets remain available.
-
-Source notes checked 2026-12-05:
-
-- [Give Me Some Sunshine — AbhiGuitar](https://abhiguitar.com/bollywood-songs/guitar-chords-give-me-some-sunshine-3-idiots/): C/G/F chorus harmony and the sixteenth-note strum; excerpt holds arranged for practice.
-- [Papa Kehte Hain — StrumTheGuitar](https://strumtheguitar.com/wp-content/uploads/2016/07/Papa-Kehte-Hain-Bada-Naam-Karega-Guitar-Chords.pdf): opening eight bars, two-/four-beat chord durations and 95 BPM.
-- [Gulabi Aankhen — MJ Music Notes](https://mjmusicnotes.com/gulabi-aankhen-guitar-chords/): Am/G/F/E harmony. The app uses an easier DDUUDU cover strum.
-- [Leaving on a Jet Plane — StrumTheGuitar](https://strumtheguitar.com/wp-content/uploads/2016/12/Leaving-on-a-Jet-Plane-John-Denver-Guitar-Chords.pdf): opening eight bars, G/C changes, two-bar D ending, half-note strums and 136 BPM.
-- [Knockin' on Heaven's Door — Fender](https://www.fender.com/articles/chords/learn-to-play-knockin-on-heavens-door): G/D/Am/C beginner accompaniment. The app's 69 BPM ballad strum is a practice cover.
-- [Stand by Me — Good Guitarist](https://goodguitarist.com/youtube-post/stand-by-me-guitar-tutorial-ben-e-king/) and [Tomas Michaud](https://tomasmichaud.com/stand-by-me-guitar/): easy G-shape version, DDUUDU strum and 8/8/4/4/8 beat progression.
 
 ## How it works
 
@@ -238,7 +191,6 @@ web/
   app.mjs             Controls, camera loop, and app state
   gestures.mjs        Finger geometry and gesture timing
   music.mjs           Guitar notes, rhythms, and audio engine
-  songs.mjs           Sourced guitar lesson excerpts and progress
   hand-icons.mjs      Gesture illustrations
   transport.mjs       Camera-independent beat clock and stroke detection
   tracker.worker.mjs  Background hand inference
@@ -259,15 +211,15 @@ With Node.js available:
 node test_web.mjs
 node test_transport.mjs
 node test_rhythm_controls.mjs
-node test_lessons.mjs
+node test_free_play.mjs
 node test_deploy.mjs
 ```
 
-Checks cover chord gestures, Dm recognition, timing, tracking loss, song lesson progress,
+Checks cover chord gestures, Dm recognition, timing, tracking loss, free-play controls,
 sample integrity, guitar voicings, rhythm subdivisions, and audio scheduling.
 For an actual recorded-audio check, start the local server, open
 http://127.0.0.1:8000/audio-quality.html and click Run audio check. It renders C/Am/F/G
-all 19 rhythm presets and all six eight-bar lesson timelines, checking non-silent beats, distinct chord
+all 19 rhythm presets, checking non-silent beats, distinct chord
 waveforms, finite samples and output headroom. Signal tests do not establish musical resemblance to commercial recordings. This test page is excluded from
 release builds. Live hand accuracy and speaker latency still need hands-on checks.
 
@@ -313,7 +265,7 @@ a repository subpath such as `/air-guitar/` requires path changes first.
 The generated `_headers` file provides basic headers on hosts that support it.
 
 Before announcing a live URL, check camera permission approval/denial, both sound
-banks, chord changes, lesson start/exit, tab switching, and camera stop in Chrome,
+banks, chord changes, tab switching, and camera stop in Chrome,
 Edge, and on a real phone. Phone-size desktop checks do not establish mobile
 camera compatibility.
 

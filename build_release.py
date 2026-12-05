@@ -6,7 +6,7 @@ import shutil
 
 ROOT = Path(__file__).resolve().parent
 OUTPUT = ROOT / 'dist'
-ASSETS = ['index.html', 'style.css', 'app.mjs', 'music.mjs', 'gestures.mjs', 'hand-icons.mjs', 'songs.mjs',  'transport.mjs', 'tracker.worker.mjs']
+ASSETS = ['index.html', 'style.css', 'app.mjs', 'music.mjs', 'gestures.mjs', 'hand-icons.mjs',   'transport.mjs', 'tracker.worker.mjs']
 
 
 def build():
@@ -21,7 +21,8 @@ def build():
     if not model.is_file():
         raise FileNotFoundError('Download models/hand_landmarker.task using the README setup instructions first.')
     OUTPUT.mkdir(exist_ok=True)
-    (OUTPUT / 'references.mjs').unlink(missing_ok=True)
+    for name in ['references.mjs', 'songs.mjs']:
+        (OUTPUT / name).unlink(missing_ok=True)
     for name in ASSETS:
         shutil.copy2(ROOT / 'web' / name, OUTPUT / name)
     shutil.copytree(ROOT / 'web/samples', OUTPUT / 'samples', dirs_exist_ok=True)

@@ -79,8 +79,8 @@ assert(!hold.update(true,'Dm',2000,80),'camera gap must not cause an immediate n
 const guided=new HoldPlayer();
 for(let t=0;t<=200;t+=40)guided.update(true,'C',t,80,false);
 assert(!guided.update(true,'G',240,80,false),'guide chord changes must wait for the next beat');
-assert.equal(SONGS.length,4);
-assert.deepEqual(SONGS.find(song=>song.id==='first-changes').chords.slice(0,4),['C','G','Am','F']);
+assert.equal(SONGS.length,6);
+assert.deepEqual(SONGS.find(song=>song.id==='papa-kehte-hain').chords.slice(0,4),['C','Am','F','G']);
 for(const song of SONGS){
   assert.equal(song.chords.length,song.beats.length);
   assert(song.chords.every(name=>CHORDS[name]));
@@ -90,7 +90,7 @@ for(const song of SONGS){
   assert.equal(lesson.loops,1);assert.equal(lesson.step,0);assert.equal(lesson.hits,0);
   lesson.stop();assert.equal(lesson.target,null);
 }
-console.log('Passed Dm regression, left index-only gate, held beats, chord changes, dropout safety, and all four chord exercises.');
+console.log('Passed Dm regression, left index-only gate, held beats, chord changes, dropout safety, and all six song lesson timelines.');
 
 const {ChordLatch,PoseGate}=await import('./web/gestures.mjs');
 const latch=new ChordLatch();
@@ -115,13 +115,13 @@ for(const [name,frets] of Object.entries(FRETS)){
   assert([0,1,2,3].flatMap(b=>rhythmEvents('fingerpick',b,name)).some(event=>event.strings.includes(5)),'fingerpicking must include the high E string');
   for(const style of Object.keys(RHYTHMS))for(let beat=0;beat<4;beat++){
     const events=rhythmEvents(style,beat,name);
-    assert(events.length>0||style==='sustain');
+    assert(events.length>0||style==='sustain'||RHYTHMS[style].steps?.slice(beat*(RHYTHMS[style].subdivision||2),(beat+1)*(RHYTHMS[style].subdivision||2)).split('').every(stroke=>stroke==='-'));
     for(const event of events){assert(event.offset>=0&&event.offset<1);assert(event.velocity>0&&event.velocity<=1);if(event.strings)assert(event.strings.every(i=>frets[i]>=0));}
   }
 }
 assert.equal([0,1,2,3].flatMap(b=>rhythmEvents('ballad',b,'C')).length,7);
 assert.equal([0,1,2,3].flatMap(b=>rhythmEvents('sway',b,'C')).length,12);
-assert.equal(Object.keys(RHYTHMS).length,17);
+assert.equal(Object.keys(RHYTHMS).length,19);
 // Absolute positions are an independent musical expectation, not generated from
 // the pattern grid: skip beat 3's downstroke, keeping the preceding chord ringing.
 const bar=style=>[0,1,2,3].flatMap(beat=>rhythmEvents(style,beat,'C').map(e=>[beat+e.offset,e.up?'U':'D']));

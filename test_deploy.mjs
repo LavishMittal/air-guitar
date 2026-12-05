@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {readFile,mkdtemp,cp,writeFile,unlink,access,rm} from 'node:fs/promises';
+import {readFile,mkdtemp,cp,writeFile,unlink,access,rm,mkdir} from 'node:fs/promises';
 import {dirname,join,basename,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {buildStatic} from './build_static.mjs';
@@ -8,6 +8,9 @@ const root=dirname(fileURLToPath(import.meta.url));
 const fixture=await mkdtemp(join(root,'.deploy-test-'));
 try{
   await cp(join(root,'web'),join(fixture,'web'),{recursive:true});
+  await writeFile(join(fixture,'web/references.mjs'),'retired player');
+  await mkdir(join(fixture,'dist'));
+  await writeFile(join(fixture,'dist/references.mjs'),'retired local build');
   const model=await readFile(join(root,'models/hand_landmarker.task'));
   let downloads=0;
   await buildStatic({root:fixture,fetchModel:async url=>{
@@ -19,7 +22,7 @@ try{
   assert.deepEqual(await readFile(join(fixture,'dist/models/hand_landmarker.task')),model);
   await access(join(fixture,'dist/index.html'));
   await access(join(fixture,'dist/transport.mjs'));
-  await access(join(fixture,'dist/references.mjs'));
+  await assert.rejects(access(join(fixture,'dist/references.mjs')));
   await access(join(fixture,'dist/tracker.worker.mjs'));
   await assert.rejects(access(join(fixture,'dist/audio-quality.html')));
   await access(join(fixture,'dist/samples/steel/LICENSE.txt'));

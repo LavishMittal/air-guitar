@@ -1,5 +1,5 @@
 // Dependency-free static build for Vercel. The Python desktop app is not deployed.
-import {readFile,writeFile,mkdir,copyFile,access} from 'node:fs/promises';
+import {readFile,writeFile,mkdir,copyFile,access,unlink} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {dirname,join,resolve} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
@@ -7,7 +7,7 @@ import {fileURLToPath,pathToFileURL} from 'node:url';
 const ROOT=dirname(fileURLToPath(import.meta.url));
 const MODEL_URL='https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
 const MODEL_SHA256='fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1';
-const ASSETS=['index.html','style.css','app.mjs','music.mjs','gestures.mjs','hand-icons.mjs','songs.mjs','references.mjs','transport.mjs','tracker.worker.mjs'];
+const ASSETS=['index.html','style.css','app.mjs','music.mjs','gestures.mjs','hand-icons.mjs','songs.mjs','transport.mjs','tracker.worker.mjs'];
 const sha256=data=>createHash('sha256').update(data).digest('hex');
 
 export async function buildStatic({root=ROOT,fetchModel=globalThis.fetch}={}){
@@ -38,6 +38,8 @@ export async function buildStatic({root=ROOT,fetchModel=globalThis.fetch}={}){
   await mkdir(dirname(modelPath),{recursive:true});
   await writeFile(modelPath,model);
   await mkdir(join(output,'models'),{recursive:true});
+  // Remove the retired player module from an existing local output directory.
+  await unlink(join(output,'references.mjs')).catch(error=>{if(error.code!=='ENOENT')throw error;});
   await writeFile(join(output,'models/hand_landmarker.task'),model);
   for(const asset of ASSETS)await copyFile(join(root,'web',asset),join(output,asset));
   for(const path of ['samples/manifest.json',...samples,...Object.keys(manifest.banks).flatMap(bank=>[

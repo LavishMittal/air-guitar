@@ -193,6 +193,8 @@ export const RHYTHMS={
   offbeat:{label:'Offbeat upstrokes · UUUU',pattern:'— U — U — U — U',steps:'-U-U-U-U'},
   shuffle:{label:'Blues shuffle · swung DUDUDUDU',pattern:'D — U · D — U · D — U · D — U',steps:'D-UD-UD-UD-U',subdivision:3},
   sixteenth:{label:'16th-note pop groove',pattern:'D — — — / D U D U / — — D U / D U D U',steps:'D---DUDU--DUDUDU',subdivision:4},
+  sunshine:{label:'Acoustic folk · 16th-note turn',pattern:'D — U — / D — — — / D U D U / — — D —',steps:'D-U-D---DUDU--D-',subdivision:4},
+  half:{label:'Two gentle downstrokes · DD',pattern:'D — — — D — — —',steps:'D---D---'},
   fingerpick:{label:'Fingerpicked arpeggio',pattern:'Bass · 3 · 2 · 1 · 3 · 2 · 1 · 2'},
   bass:{label:'Bass + chord',pattern:'BASS · D U · BASS · D U'},
   sway:{label:'12/8 sway',pattern:'ONE-and-a TWO-and-a THREE-and-a FOUR-and-a'},

@@ -18,7 +18,7 @@ assert.equal(gesture.update(false,true,2800),null,'A tracking gap cancels the co
 gesture.update(true,false,2880);gesture.update(true,false,2960,false);
 assert.equal(gesture.update(false,true,3040),null,'Releasing the left play pose cancels the command.');
 
-const selection=new SongRhythmControl(),song=SONGS[0];
+const selection=new SongRhythmControl(),song={title:'Rhythm control fixture',chords:['C','G','Am'],beats:[16,16,16],sections:['Picking','Bass','Full progression'],styles:['fingerpick','bass','ballad'],totalBeats:48,rhythm:'fingerpick'};
 for(let beat=0;beat<song.totalBeats;beat++)assert.equal(selection.atBeat(beat,songBeatAt(song,beat).rhythm),songBeatAt(song,beat).rhythm);
 selection.request('ballad',true);
 assert.equal(selection.atBeat(1,'fingerpick'),'fingerpick');assert.equal(selection.atBeat(3,'fingerpick'),'fingerpick');
@@ -98,3 +98,24 @@ for(let beat=0;beat<song.totalBeats;beat++){
 assert.match(lesson.nodes.get('rhythm-status').textContent,/Full progression/);
 assert.ok(lesson.calls.play.length>0);
 console.log('Passed hands-only rhythm commands, held chords, tracking-loss cancellation, preserved chord gestures, next-bar changes, Auto restoration, and production exercise-section playback.');
+
+// Preview and Easy practice use precisely the same production scheduler and
+// must emit the same guitar notes, velocities, strings and audio-clock times.
+for(const actual of SONGS){
+ const practice=studio(),preview=studio();
+ for(const session of [practice,preview]){session.c.chosenSong=actual;session.c.lessonActive=true;}
+ practice.c.keyboardPlay=true;preview.c.demo=true;
+ for(let beat=0;beat<actual.totalBeats;beat++){
+  practice.beat(beat);preview.beat(beat);
+  assert.equal(practice.c.settings.rhythm,songBeatAt(actual,beat).rhythm);
+ }
+ assert.ok(practice.calls.play.length>0,actual.title+' must schedule guitar strokes');
+ assert.deepEqual(JSON.parse(JSON.stringify(practice.calls.play)),JSON.parse(JSON.stringify(preview.calls.play)),actual.title+' preview and practice must match');
+}
+// Use the production lesson-only gesture mapping, not a separately coded alias.
+const major=studio();major.c.chosenSong=SONGS.find(song=>song.id==='gulabi-aankhen');major.c.lessonActive=true;major.c.lessonPosition=12;major.c.$('training-mode').value='coach';
+const baseStart=source.indexOf('const baseChord='),baseEnd=source.indexOf('\n',baseStart);
+vm.runInContext(source.slice(baseStart,baseEnd).replace('const baseChord=','baseChord='),major.c);
+major.frame(0,{chord:'Em',count:2});major.frame(80,{chord:'Em',count:2});major.beat(12);
+assert.equal(major.c.chord,'E');assert.equal(major.calls.play[0][0],'E','The Gulabi E-major target must not sound Em.');
+major.c.lessonActive=false;assert.equal(major.c.baseChord('E'),'E','Free play must retain its normal chord mapping.');

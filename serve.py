@@ -19,7 +19,7 @@ class AppHandler(SimpleHTTPRequestHandler):
         routes = {'/': 'index.html', '/index.html': 'index.html',
                   '/style.css': 'style.css', '/app.mjs': 'app.mjs',
                   '/music.mjs': 'music.mjs', '/gestures.mjs': 'gestures.mjs',
-                  '/references.mjs': 'references.mjs', '/hand-icons.mjs': 'hand-icons.mjs', '/songs.mjs': 'songs.mjs',
+                  '/hand-icons.mjs': 'hand-icons.mjs', '/songs.mjs': 'songs.mjs',
                   '/audio-quality.html': 'audio-quality.html', '/transport.mjs': 'transport.mjs', '/tracker.worker.mjs': 'tracker.worker.mjs'}
         return str(ROOT / 'web' / routes.get(route, '__not_found__'))
 
